@@ -1,31 +1,24 @@
 class_name TileEvents
-extends Node3D
+extends Node
 ## เหตุการณ์เมื่อหยุดบนช่อง: ปราสาท / เมือง / ร้าน / ต่อสู้ / ไอเทม / เงิน / กับดัก
-## รวมถึงการต่อสู้ แพ้แล้วกลับปราสาท และมอนสเตอร์ผู้คุมเมืองที่ยืนบนกระดาน
+## รวมถึงการต่อสู้ และแพ้แล้วกลับปราสาท (ไม่รู้จักภาพ: view ฟัง town_freed แล้วเอาผู้คุมเมืองออกเอง)
 ##   await events.land(player)
+
+signal town_freed(cell: Vector2i)
 
 var _state: GameState
 var _board: Board
-var _piece: Witch
+var _piece: Node
 var _dialogs: Dialogs
 var _shops: Shops
-var _town_guards: Dictionary = {} # Vector2i -> Sprite3D (มอนสเตอร์ที่ยึดเมือง)
-var _time := 0.0
 
 
-func setup(state: GameState, board: Board, piece: Witch, dialogs: Dialogs, shops: Shops) -> void:
+func setup(state: GameState, board: Board, piece: Node, dialogs: Dialogs, shops: Shops) -> void:
 	_state = state
 	_board = board
 	_piece = piece
 	_dialogs = dialogs
 	_shops = shops
-	_build_town_guards()
-
-
-func _process(delta: float) -> void:
-	_time += delta
-	for g in _town_guards.values():
-		g.frame = int(_time * 4.0) % g.hframes # ผู้คุมเมืองขยับ
 
 
 # ================================================================ หยุดบนช่อง
@@ -116,10 +109,11 @@ func tick_day(player: PlayerStats) -> void:
 func _play_back(path: Array) -> void:
 	if path.is_empty():
 		return
-	var points: Array[Vector3] = []
-	for c in path:
-		points.append(Board.tile_pos(c))
-	await _piece.move_along(points)
+	_piece.play("walk")
+	for c: Vector2i in path:
+		await _piece.move_to(c, BoardWalker.STEP_TIME)
+	_piece.play("idle")
+	_piece.set_facing(Board.DOWN)
 
 
 # ================================================================ ต่อสู้
@@ -253,8 +247,8 @@ func _defeated(player: PlayerStats) -> void:
 	player.tile = Board.CASTLE_TILE
 	player.came_from = Board.NO_TILE
 	player.trail.clear() # ถูกส่งกลับปราสาท ทางเดิมใช้ถอยไม่ได้แล้ว
-	_piece.position = Board.tile_pos(player.tile)
-	_piece.facing = Witch.Dir.DOWN
+	_piece.place(player.tile)
+	_piece.set_facing(Board.DOWN)
 	await _dialogs.message("You wake up at the castle... (lost %d Gold)" % lost)
 
 
@@ -309,9 +303,7 @@ func _visit_town(player: PlayerStats, cell: Vector2i) -> void:
 	var result := await fight(player, town.guard)
 	if result == "win":
 		player.towns.append(cell)
-		if _town_guards.has(cell):
-			_town_guards[cell].queue_free()
-			_town_guards.erase(cell)
+		town_freed.emit(cell)
 		_state.notify()
 		await _dialogs.message("%s is free! It will pay you %d Gold every day." % [town.name, town.tax])
 		if player.towns.size() == GameData.TOWNS.size():
@@ -357,27 +349,4 @@ func _visit_free_town(player: PlayerStats, town: Dictionary) -> void:
 ## เอาผู้คุมของเมืองที่ปลดปล่อยแล้วออก (หลังโหลดเซฟ)
 func refresh_town_guards() -> void:
 	for cell in _state.player.towns:
-		if _town_guards.has(cell):
-			_town_guards[cell].queue_free()
-			_town_guards.erase(cell)
-
-
-## มอนสเตอร์ผู้คุมยืนเฝ้าเมือง
-func _build_town_guards() -> void:
-	for cell in GameData.TOWNS:
-		var m: Dictionary = GameData.MONSTERS[GameData.TOWNS[cell].guard]
-		var s := Sprite3D.new()
-		s.texture = load(m.sprite)
-		s.hframes = m.frames
-		s.vframes = 2
-		s.frame = 0
-		var height := 1.1 * float(m.scale)
-		s.pixel_size = height / (s.texture.get_height() / 2.0)
-		s.billboard = BaseMaterial3D.BILLBOARD_FIXED_Y
-		s.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
-		s.alpha_cut = SpriteBase3D.ALPHA_CUT_DISCARD
-		s.shaded = true
-		s.modulate = m.tint
-		s.position = Board.tile_pos(cell) + Vector3(0, height / 2.0, -0.15)
-		add_child(s)
-		_town_guards[cell] = s
+		town_freed.emit(cell)

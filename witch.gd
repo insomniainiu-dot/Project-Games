@@ -31,6 +31,7 @@ const BLINK_MAX := 5.0
 var facing: Dir = Dir.DOWN
 var walking := false
 var sprite: Sprite3D
+var cell_to_pos: Callable = Board.tile_pos
 
 # ---- โหมดเดินแบบ HD-2D (เปิดด้วย use_hd2d_walk()) ----
 # เดินลื่นต่อเนื่องข้ามช่อง ไม่กระโดดทีละช่อง ตัวเด้งเบา ๆ ตามจังหวะก้าว
@@ -92,7 +93,6 @@ func use_hd2d_walk() -> void:
 func _process(delta: float) -> void:
 	if walking:
 		_anim_time += delta
-		_idle_time = 0.0
 		if walk_bob > 0.0:
 			# เด้งขึ้นทุกครั้งที่เท้าแตะพื้น (2 ครั้งต่อ 4 เฟรมท่าเดิน)
 			var phase := _anim_time * WALK_FPS / 4.0 * TAU * 2.0
@@ -258,3 +258,24 @@ func move_along(points: Array[Vector3], step_time := 0.3) -> void:
 	for p in points:
 		await step_to(p, step_time)
 	end_walk()
+
+
+# ================================================================ interface ที่ logic ใช้ (ARCHITECTURE 4.3 เหมือน View2DPiece)
+func place(cell: Vector2i) -> void:
+	position = cell_to_pos.call(cell)
+
+
+func move_to(cell: Vector2i, duration: float) -> void:
+	await step_to(cell_to_pos.call(cell), duration)
+
+
+func play(anim: String) -> void:
+	if anim == "walk":
+		if not walking:
+			begin_walk()
+	elif walking:
+		end_walk(false)
+
+
+func set_facing(dir: Vector2i) -> void:
+	face_toward(Vector3(dir.x, 0, dir.y))

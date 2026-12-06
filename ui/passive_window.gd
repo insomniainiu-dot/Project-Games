@@ -13,9 +13,11 @@ const COLOR_UP := Color(0.5, 1.0, 0.55)
 const COLOR_DOWN := Color(1.0, 0.5, 0.5)
 const COLOR_LOCKED := Color(0.22, 0.22, 0.27)
 const NODE_SIZE := {"start": 34, "hub": 30, "small": 20, "notable": 28, "keystone": 36, "bridge": 26}
-const HINT := "Click a glowing node to pick it, then Confirm to save.\n\nWhite ring = yours   Gold ring = picked\nGlow = can pick   Square = Keystone\nLetters = where each job starts.\n\nReset the whole tree at the castle."
+const HINT := "Click a glowing node to pick it, then Confirm to save.\n\nWhite ring = yours   Gold ring = picked\nGlow = can pick   Square = Keystone\nLetters = where each job starts."
+const RESET_HINT := "\n\nReset the whole tree at the castle."
 
 var player: PlayerStats
+var can_reset := true ## false = แผนที่ที่ไม่มีปราสาท (ไม่บอกให้ไปรีเซ็ต/เปลี่ยนอาชีพ)
 var _pending: Array = []
 var _hover := ""
 var _canvas: Control
@@ -45,6 +47,7 @@ func open(p: PlayerStats) -> void:
 	_hover = ""
 	visible = true
 	_refresh()
+	_info.text = _hint()
 	_layout.call_deferred()
 	await closed
 	_pending.clear()
@@ -55,6 +58,10 @@ func _unhandled_input(event: InputEvent) -> void:
 	if visible and event.is_action_pressed("ui_cancel"):
 		get_viewport().set_input_as_handled()
 		closed.emit()
+
+
+func _hint() -> String:
+	return HINT + (RESET_HINT if can_reset else "\n\nSaved nodes can't be changed on this map.")
 
 
 # ================================================================ สถานะ
@@ -94,10 +101,10 @@ func _click(id: String) -> void:
 		"available":
 			_pending.append(id)
 		"owned":
-			_set_info(id, "Already yours. Reset the whole tree at the castle to change it.")
+			_set_info(id, "Already yours." + (" Reset the whole tree at the castle to change it." if can_reset else " Saved nodes can't be changed on this map."))
 			return
 		"other_start":
-			_set_info(id, "This is where the %s tree starts. Change job at the castle to start here." % PassiveTree.NODES[id].job)
+			_set_info(id, "This is where the %s tree starts." % PassiveTree.NODES[id].job + (" Change job at the castle to start here." if can_reset else ""))
 			return
 		_:
 			if _points_left() <= 0:
@@ -129,7 +136,7 @@ func _suggest() -> void:
 func _undo_all() -> void:
 	_pending.clear()
 	_refresh()
-	_info.text = HINT
+	_info.text = _hint()
 
 
 func _confirm_picks() -> void:
@@ -350,7 +357,7 @@ func _build() -> void:
 	_info.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_info.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	_info.add_theme_color_override("font_color", Color(0.88, 0.86, 0.78))
-	_info.text = HINT
+	_info.text = _hint()
 	side.add_child(_info)
 
 	var row := HBoxContainer.new()

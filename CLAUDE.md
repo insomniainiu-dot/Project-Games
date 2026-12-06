@@ -5,10 +5,10 @@
 
 ## 1. โปรเจกต์นี้คืออะไร (สรุป 5 บรรทัด)
 
-- **เกมกระดาน RPG แบบปาร์ตี้ 1–4 คน** ธีม **Sci-Fi อวกาศ** ทำด้วย **Godot 4.7 (GDScript)**
-- **ระบบเกมเพลย์** ยึดโครงสร้างแนวเดียวกับ *Dokapon Kingdom: Connect* เป็นต้นแบบ (ทอยเต๋าเดินกระดาน → ต่อสู้มอนสเตอร์/ผู้เล่น → ยึดอาณานิคมเก็บภาษี → ขโมย/แกล้งกัน → จัดอันดับทรัพย์สิน)
+- **เกมกระดาน RPG แบบปาร์ตี้ 1–4 คน** ธีม **แฟนตาซี Dungeon Crawler** ทำด้วย **Godot 4.7 (GDScript)**
+- **ระบบเกมเพลย์** ยึดโครงสร้างแนวเดียวกับ *Dokapon Kingdom: Connect* เป็นต้นแบบ (ทอยเต๋าเดินกระดาน → ต่อสู้มอนสเตอร์/ผู้เล่น → ยึดเมืองเก็บภาษี → ขโมย/แกล้งกัน → จัดอันดับทรัพย์สิน)
 - **ลอกแค่กลไก (mechanics) ห้ามลอกเนื้อหา**: ชื่อ ตัวละคร ภาพ เพลง แผนที่ บทพูด ต้องเป็นของเราเองทั้งหมด (ดู [docs/GDD.md](docs/GDD.md) ข้อ 1.3)
-- **งานภาพ**: เริ่มเป็น **2D** ก่อน → อนาคตยกระดับเป็น **2D-HD** (สไปรต์ 2D ในฉาก 3D) — logic ต้องไม่ผูกกับภาพ (ดู [docs/ART_DIRECTION.md](docs/ART_DIRECTION.md))
+- **งานภาพ**: **2D-HD** (สไปรต์พิกเซล 2D ในฉาก 3D ที่มีแสงเงาจริง) · ภาพทุกชิ้นวาดเป็น 2D แล้ว `HD2DRenderer` แสดงใน 3D — logic ต้องไม่ผูกกับภาพ (ดู [docs/ART_DIRECTION.md](docs/ART_DIRECTION.md))
 - ทำงานหลาย session/หลายคนพร้อมกัน แบ่งเป็น **Lane** แต่ละ lane เป็นเจ้าของไฟล์ของตัวเอง (ดู [docs/WORKFLOW.md](docs/WORKFLOW.md))
 
 ## 2. ลำดับการอ่านเอกสาร
@@ -20,12 +20,12 @@
 | 3 | [docs/GDD.md](docs/GDD.md) | งานเกมเพลย์ทุกอย่าง — core loop, ระบบทั้งหมด, เทียบกับต้นแบบ |
 | 4 | [docs/ROADMAP.md](docs/ROADMAP.md) | เลือกงานถัดไป — milestone และสถานะแต่ละระบบ |
 | 5 | [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) | งานโค้ด — ชั้น data/logic/view, สัญญาระหว่าง lane, coding standard, test |
-| 6 | [docs/ART_DIRECTION.md](docs/ART_DIRECTION.md) | งานภาพ/UI/ฉาก — ขนาดสไปรต์, พาเลต, 2D → 2D-HD |
+| 6 | [docs/ART_DIRECTION.md](docs/ART_DIRECTION.md) | งานภาพ/UI/ฉาก — ขนาดสไปรต์, พาเลต, กติกา 2D-HD |
 | 7 | [docs/GLOSSARY.md](docs/GLOSSARY.md) | ตั้งชื่ออะไรก็ตาม — ชื่อที่ผู้เล่นเห็น vs คีย์ในโค้ด |
 | 8 | [docs/DECISIONS.md](docs/DECISIONS.md) | ก่อนเสนอเปลี่ยนแนวทางใหญ่ — สิ่งที่ตัดสินใจไปแล้ว + เรื่องที่ยังเปิดอยู่ |
 | – | `docs/class_passive_design.md`, `docs/faction_event_design.md` | สเปกละเอียดของระบบอาชีพ/Passive และฝ่าย/อีเวนต์ |
 | – | `combat/README.md`, `dice_duel/README.md` | กติกาการต่อสู้ปัจจุบัน |
-| – | `.claude/skills/hd2d-cutout-character/SKILL.md` | งานตัวละคร cutout / ฉาก HD-2D (เฟส 2D-HD) |
+| – | `.claude/skills/hd2d-cutout-character/SKILL.md` | งานตัวละคร cutout / ฉาก HD-2D |
 
 ## 3. กฎเหล็ก (ห้ามฝ่า)
 
@@ -35,7 +35,7 @@
 4. **Logic ห้ามรู้จักภาพ** — โค้ดใน `game/`, `combat/` (ยกเว้น `*_ui.gd`), ข้อมูลเกม ห้าม `extends Node2D/Node3D`, ห้ามอ้าง Sprite/Mesh/Camera ส่งผลออกทาง signal / return value เท่านั้น
 5. **ตัวเลขสมดุลอยู่ในไฟล์ balance/data เท่านั้น** ห้าม hard-code ตัวเลขเกมใน UI หรือ logic
 6. **สุ่มผ่าน RNG ที่ seed ได้** (`RandomNumberGenerator` ที่ส่งเข้ามา) ห้ามใช้ `randi()`/`randf()` แบบ global ใน logic — จำเป็นต่อ replay, test และ multiplayer ในอนาคต
-7. **ชื่อที่ผู้เล่นเห็นต้องเป็นธีม Sci-Fi** และไม่ใช้ชื่อ/คำเฉพาะของเกมต้นแบบ (เช่นห้ามใช้ชื่อ Dokapon, ชื่อตัวละคร, ชื่อร่างวายร้ายของเกมนั้น) ดู GLOSSARY
+7. **ชื่อที่ผู้เล่นเห็นต้องเป็นธีมแฟนตาซี Dungeon Crawler** และไม่ใช้ชื่อ/คำเฉพาะของเกมต้นแบบ (เช่นห้ามใช้ชื่อ Dokapon, ชื่อตัวละคร, ชื่อร่างวายร้ายของเกมนั้น) ดู GLOSSARY
 8. **ทุก `.gd` ต้อง commit คู่กับ `.gd.uid`** และห้าม commit `.godot/`
 9. **รัน test ของ lane ตัวเองให้ผ่านก่อนเปิด PR** (คำสั่งในข้อ 5)
 10. **ห้ามแก้ `project.godot`, `main.gd`, `main.tscn`, `game_data.gd` นอก lane `core`** ถ้าจำเป็นต้องเพิ่มข้อมูล ให้ทำตาม WORKFLOW ข้อ 6 (hot files)
@@ -47,7 +47,7 @@
 | `core` | โครงเกม, state, save, ข้อมูลกลาง, ตั้งค่าโปรเจกต์ | `main.*`, `project.godot`, `game_data.gd`, `game/game_state.gd`, `game/save_game.gd`, `game/core/` |
 | `board` | กระดาน, การเดิน, เทิร์น, ผู้เล่นหลายคน, สัปดาห์/อันดับ | `board/`, `game/turn_manager.gd`, `game/match/`, `dice.gd` |
 | `combat` | การต่อสู้ PvE/PvP, AI ในการต่อสู้ | `combat/`, `dice_duel/`, `battle.gd` |
-| `econ` | ร้าน, ไอเทม, อุปกรณ์, อาณานิคม/ภาษี/ลงทุน | `game/shops.gd`, `game/item_db.gd`, `game/faction_shop.gd`, `game/overclock.gd`, `game/economy/` |
+| `econ` | ร้าน, ไอเทม, อุปกรณ์, เมือง/ภาษี/ลงทุน | `game/shops.gd`, `game/item_db.gd`, `game/faction_shop.gd`, `game/overclock.gd`, `game/economy/` |
 | `events` | ช่องบนกระดาน, อีเวนต์, ฝ่าย Karma | `game/tile_events.gd`, `game/event_*.gd`, `game/events/` |
 | `prog` | อาชีพ, เลเวล, Passive Tree, ค่าพลัง | `game/passive_tree.gd`, `player_stats.gd`, `game/progression/` |
 | `ai` | ผู้เล่น CPU บนกระดาน | `game/ai/` |
@@ -77,7 +77,7 @@ exit code 0 = ผ่าน · test ใหม่ให้ตั้งชื่อ
 
 - เอกสาร/คอมเมนต์: **ภาษาไทย** ได้ (ตามที่ทำอยู่) · ชื่อตัวแปร/ฟังก์ชัน/คีย์ข้อมูล: **อังกฤษ snake_case**, class: **PascalCase**
 - ข้อความที่แสดงในเกม: **อังกฤษ** ไปก่อน (รอระบบแปลภาษา) — เขียนผ่านค่าคงที่/ตาราง ไม่กระจายตามโค้ด
-- คีย์เก่าในโค้ดยังเป็นธีมแฟนตาซี (`gold`, `mag`, `def`, `castle`, `town`) — **ห้ามเปลี่ยนคีย์เอง** เปลี่ยนแค่ชื่อที่แสดง ตาม GLOSSARY
+- คีย์ในโค้ด (`gold`, `mag`, `def`, `castle`, `town` และคีย์ที่มาจากธีม Sci-Fi เดิม เช่น `Vanguard`, `syndicate`) — **ห้ามเปลี่ยนคีย์เอง** เปลี่ยนแค่ชื่อที่แสดง ตาม GLOSSARY
 
 ## 7. เมื่อจบงาน
 

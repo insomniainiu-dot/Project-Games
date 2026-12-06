@@ -1,9 +1,9 @@
 class_name Board
-extends Node3D
-## กระดาน: ผังช่อง + ชนิดช่อง + การแปลงพิกัดกริด <-> โลก 3D
-##   var board := Board.new(); add_child(board); board.build(rng)
+extends Node
+## กระดาน: ผังช่อง + ชนิดช่อง (ไม่มีภาพ: 2D อยู่ที่ View2DBoard, 3D อยู่ที่ BoardView3D)
+##   var board := Board.new(); add_child(board); board.build()
 ##   board.neighbors(cell)       # ทิศที่เดินไปได้จากช่องนี้
-##   Board.tile_pos(cell)        # ตำแหน่งเท้าตัวละครบนช่อง (static)
+##   Board.tile_pos(cell)        # ตำแหน่งเท้าตัวละครบนช่องในโลก 3D (static)
 
 const STEP := 1.1          # ระยะห่างระหว่างช่อง (หน่วยโลก 3D)
 const TILE_SIZE := 1.0
@@ -20,7 +20,6 @@ const DIRS: Array[Vector2i] = [UP, DOWN, LEFT, RIGHT]
 # ช่องปราสาท (จุดเริ่มต้น)
 const CASTLE_TILE := Vector2i(3, -2)
 
-var tiles: Dictionary = {}       # Vector2i -> MeshInstance3D
 var tile_types: Dictionary = {}  # Vector2i -> "battle"/"gold"/...
 
 
@@ -64,8 +63,8 @@ static func layout() -> Array[Vector2i]:
 	return cells # รวม 30 ช่อง
 
 
-## สร้างช่องทั้งหมด (rng ใช้ย้อมสีช่องนิด ๆ ให้ดูไม่ซ้ำกัน)
-func build(rng: RandomNumberGenerator) -> void:
+## กำหนดชนิดของทุกช่อง
+func build() -> void:
 	var k := 0
 	for cell in layout():
 		# ชนิดช่อง: ช่องพิเศษตาม GameData ที่เหลือวนตามรูปแบบ
@@ -76,13 +75,6 @@ func build(rng: RandomNumberGenerator) -> void:
 			type = GameData.TILE_PATTERN[k % GameData.TILE_PATTERN.size()]
 			k += 1
 		tile_types[cell] = type
-		var tint := rng.randf_range(0.92, 1.04)
-		# ผสมกับสีหินเดิม ให้สีช่องนุ่มลงแต่ยังแยกชนิดออก
-		var color: Color = Color(0.9, 0.86, 0.8).lerp(GameData.TILE_TYPES[type].color, 0.6) * tint
-		color.a = 1.0
-		var tile := MeshFactory.box(Vector3(TILE_SIZE, TILE_TOP, TILE_SIZE), tile_pos(cell) - Vector3(0, TILE_TOP / 2.0, 0), MeshFactory.mat("stone", color))
-		add_child(tile)
-		tiles[cell] = tile
 
 
 func type_of(cell: Vector2i) -> String:
@@ -93,14 +85,14 @@ func type_of(cell: Vector2i) -> String:
 func neighbors(cell: Vector2i) -> Array[Vector2i]:
 	var result: Array[Vector2i] = []
 	for d in DIRS:
-		if tiles.has(cell + d):
+		if tile_types.has(cell + d):
 			result.append(d)
 	return result
 
 
 ## มีช่องกระดานอยู่ใกล้จุด g (พิกัดกริด) ภายในระยะ dist หรือไม่
 func near_tile(g: Vector2, dist: float) -> bool:
-	for cell in tiles:
+	for cell in tile_types:
 		if g.distance_to(Vector2(cell)) < dist:
 			return true
 	return false

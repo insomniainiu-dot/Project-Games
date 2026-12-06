@@ -6,12 +6,12 @@ extends Node
 var _state: GameState
 var _walker: BoardWalker
 var _events: TileEvents
-var _piece: Witch
+var _piece: Node
 var _ui: MainUI
 var _busy := false
 
 
-func setup(state: GameState, walker: BoardWalker, events: TileEvents, piece: Witch, ui: MainUI) -> void:
+func setup(state: GameState, walker: BoardWalker, events: TileEvents, piece: Node, ui: MainUI) -> void:
 	_state = state
 	_walker = walker
 	_events = events

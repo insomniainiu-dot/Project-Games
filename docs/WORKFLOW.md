@@ -27,7 +27,7 @@
 | `core` | `project.godot`, `main.gd`, `main.tscn`, `game_data.gd`, `game/game_state.gd`, `game/save_game.gd`, `game/core/**`, `.gitignore`, `.gitattributes`, `.editorconfig`, `icon.svg` | logic ของระบบอื่น |
 | `board` | `board/**`, `game/turn_manager.gd`, `game/match/**` (ผู้เล่นหลายคน, สัปดาห์, อันดับ, เงื่อนไขชนะ), `dice.gd`, `tests/board_*`, `tools/board_*` | |
 | `combat` | `combat/**`, `dice_duel/**`, `battle.gd`, `tests/cc_tests.gd`, `tests/dd_tests.gd`, `tests/combat_*`, `tools/cc_simulate.gd`, `tools/dd_simulate.gd` | |
-| `econ` | `game/shops.gd`, `game/item_db.gd`, `game/faction_shop.gd`, `game/overclock.gd`, `game/economy/**` (อาณานิคม, ลงทุน, ภาษี, ทรัพย์สินรวม), `tests/econ_*` | |
+| `econ` | `game/shops.gd`, `game/item_db.gd`, `game/faction_shop.gd`, `game/overclock.gd`, `game/economy/**` (เมือง, ลงทุน, ภาษี, ทรัพย์สินรวม), `tests/econ_*` | |
 | `events` | `game/tile_events.gd`, `game/event_data.gd`, `game/event_runner.gd`, `game/events/**`, `tests/event_tests.gd`, `tests/events_*`, `tools/event_sim.gd`, `tools/faction_sim.gd` | |
 | `prog` | `game/passive_tree.gd`, `player_stats.gd`, `game/progression/**` (อาชีพ, เลเวล, เปลี่ยนอาชีพ), `tests/passive_tests.gd`, `tests/prog_*` | |
 | `ai` | `game/ai/**` (CPU บนกระดาน: ตัดสินใจเดิน/ซื้อ/ลงทุน/ขโมย), `tests/ai_*`, `tools/ai_*` | AI ในการต่อสู้เป็นของ `combat` |
@@ -79,7 +79,7 @@ push ทันทีเพื่อให้ session อื่นเห็นว
 
 ## 4. Commit / Push / PR
 
-- ข้อความ commit: `[<lane>] <สิ่งที่ทำ>` เช่น `[econ] add colony investment levels`
+- ข้อความ commit: `[<lane>] <สิ่งที่ทำ>` เช่น `[econ] add town investment levels`
 - commit เล็ก ๆ บ่อย ๆ · push อย่างน้อยวันละครั้ง (กันงานหาย + ให้คนอื่นเห็นความคืบหน้า)
 - ก่อนเปิด PR:
   ```powershell
@@ -134,8 +134,8 @@ PR ที่ merge ทีหลังต้อง rebase บน `Develop` ล่
 |---|---|---|
 | A | `core` | แตก `game_data.gd` → `game/data/*`, เพิ่ม `MatchState` รองรับผู้เล่น N คน |
 | B | `combat` | ระบบต่อสู้ PvP + บทลงโทษผู้แพ้ (Plunder) |
-| C | `art` | view layer 2D ของกระดาน (`view2d/`) |
-| D | `econ` | อาณานิคม: ลงทุน/เลเวล/มูลค่า |
+| C | `art` | ภาพ 2D-HD ของกระดาน (`view2d/`, `world/`) |
+| D | `econ` | เมือง: ลงทุน/เลเวล/มูลค่า |
 | E | `docs` | อัปเดต GDD ตามที่ตกลงใหม่ |
 
 ถ้างานต้องรอ lane อื่น (เช่น B ต้องใช้ผู้เล่นหลายคนจาก A) → ทำส่วนที่ไม่ขึ้นกับกันก่อน แล้วใช้ **สัญญา (interface) ที่ตกลงใน ARCHITECTURE** เขียนล่วงหน้าได้ เช่นรับ `Array[PlayerStats]` แทนการรอโค้ดจริง

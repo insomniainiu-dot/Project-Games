@@ -1,5 +1,5 @@
 class_name SpaceBoard
-extends Node3D
+extends Node
 ## แผนที่ 2 "ป่าลึก" — กระดานแบบเครือข่ายเส้นทาง (ทางเดินคดเคี้ยวในป่าเชื่อมจุดแยก/หมู่บ้าน แบบบอร์ดเกม RPG โลกกว้าง)
 ## (ชื่อในโค้ดยังเป็นของธีมเดิม: colony = หมู่บ้าน, citadel = Hollow Throne, dock = Old Camp, warp = Fairy ring)
 ## สเกลออกแบบให้ทอยเต๋า 2 ลูก (2-12 แต้ม เฉลี่ย 7):
@@ -76,18 +76,12 @@ var colonies: Dictionary = {}        # id -> ข้อมูลจาก COLONIE
 var roads: Array = []                # [[id ทุกช่องตามลำดับ รวมหัวท้าย]] ให้ SpaceWorld วาดลำแสงทาง
 var warps: Array[int] = []
 var merchant_spawns: Array[int] = []
-var base_material: Material          # วัสดุฐานช่อง (ว่าง = แผ่นโลหะเดิม) ตั้งก่อน build()
-
-var _lights: Array[StandardMaterial3D] = []
-var _frames: Array[MeshInstance3D] = []
-var _owner_rings: Dictionary = {}    # id โคโลนี -> MeshInstance3D วงแหวนสีเจ้าของ
 
 
 func build() -> void:
 	_build_layout()
 	dist_to_goal = _bfs(citadel_tile)
 	dist_from_start = _bfs(start_tile)
-	_build_tiles()
 
 
 # ================================================================ ผังกระดาน
@@ -273,122 +267,6 @@ func _search(node: int, prev: int, left: int, path: Array, result: Dictionary, w
 func _keep_shortest(result: Dictionary, node: int, path: Array) -> void:
 	if not result.has(node) or result[node].size() > path.size():
 		result[node] = path.duplicate()
-
-
-# ================================================================ ภาพช่อง
-func _build_tiles() -> void:
-	var base_mat: Material = base_material if base_material else StationTextures.mat("hull", Color(0.85, 0.87, 0.95))
-	var big_mat: Material = base_material if base_material else StationTextures.mat("hull", Color(1.0, 0.95, 0.8))
-	var plate_mats := {}
-	var small_plate := PlaneMesh.new()
-	small_plate.size = Vector2.ONE * TILE_SIZE * 0.88
-	var big_plate := PlaneMesh.new()
-	big_plate.size = Vector2.ONE * NODE_SIZE * 0.88
-	for id in positions.size():
-		var p := world_pos(id)
-		var type := types[id]
-		var big := type == "start" or type == "colony" or type == "citadel"
-		var size := NODE_SIZE if big else TILE_SIZE
-		add_child(MeshFactory.box(Vector3(size, TILE_TOP, size), p - Vector3(0, TILE_TOP / 2.0, 0), big_mat if big else base_mat))
-		# ใต้ช่อง: เสาสั้น ๆ ให้ดูเป็นแท่นลอยกลางอวกาศ
-		var under := MeshFactory.box(Vector3(size * 0.6, 0.35, size * 0.6), p - Vector3(0, TILE_TOP + 0.17, 0), base_mat)
-		under.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		add_child(under)
-		if not plate_mats.has(type):
-			plate_mats[type] = StationTextures.tile_mat(type, TYPE_COLORS[type], _plate_energy(type))
-		var plate := MeshInstance3D.new()
-		plate.mesh = big_plate if big else small_plate
-		plate.material_override = plate_mats[type]
-		plate.position = p + Vector3(0, 0.006, 0)
-		plate.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		add_child(plate)
-		var frame_mat := StandardMaterial3D.new()
-		frame_mat.emission_enabled = true
-		var frame := MeshFactory.box(Vector3(size + 0.16, 0.06, size + 0.16), p - Vector3(0, 0.06, 0), frame_mat)
-		frame.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		frame.visible = false
-		add_child(frame)
-		_frames.append(frame)
-		_lights.append(frame_mat)
-		_build_prop(id, p)
-
-
-func _plate_energy(type: String) -> float:
-	match type:
-		"normal": return 0.3
-		"colony", "citadel": return 1.4
-		"warp", "start": return 1.0
-	return 0.8
-
-
-func _build_prop(id: int, p: Vector3) -> void:
-	match types[id]:
-		"chest":
-			var wood := StandardMaterial3D.new()
-			wood.albedo_color = Color(0.55, 0.32, 0.15)
-			add_child(MeshFactory.box(Vector3(0.42, 0.24, 0.28), p + Vector3(0, 0.14, -0.22), wood))
-			add_child(MeshFactory.box(Vector3(0.44, 0.06, 0.3), p + Vector3(0, 0.2, -0.22), MeshFactory.glow_mat(Color(1.0, 0.8, 0.3), 1.5)))
-		"warp":
-			var ring := _torus_mesh(0.3, 0.38, TYPE_COLORS.warp, 3.0)
-			ring.position = p + Vector3(0, 0.08, 0)
-			add_child(ring)
-			var pulse := ring.create_tween().set_loops()
-			pulse.tween_property(ring, "scale", Vector3(1.15, 1.0, 1.15), 0.6).set_trans(Tween.TRANS_SINE)
-			pulse.tween_property(ring, "scale", Vector3.ONE, 0.6).set_trans(Tween.TRANS_SINE)
-
-
-## วงแหวนสีเจ้าของรอบช่องโคโลนี (Color(0,0,0,0) = ไม่มีเจ้าของ)
-func set_owner_color(id: int, color: Color) -> void:
-	if not _owner_rings.has(id):
-		var ring := _torus_mesh(NODE_SIZE * 0.72, NODE_SIZE * 0.84, Color.WHITE, 2.5)
-		ring.position = world_pos(id) + Vector3(0, 0.02, 0)
-		add_child(ring)
-		_owner_rings[id] = ring
-	var r: MeshInstance3D = _owner_rings[id]
-	r.visible = color.a > 0.0
-	var m: StandardMaterial3D = r.material_override
-	m.albedo_color = color
-	m.emission = color
-
-
-func _torus_mesh(inner: float, outer: float, color: Color, energy: float) -> MeshInstance3D:
-	var mi := MeshInstance3D.new()
-	var t := TorusMesh.new()
-	t.inner_radius = inner
-	t.outer_radius = outer
-	mi.mesh = t
-	mi.material_override = MeshFactory.glow_mat(color, energy)
-	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	return mi
-
-
-func set_mark(id: int, mark: Mark) -> void:
-	var frame := _frames[id]
-	var color: Color
-	var energy: float
-	match mark:
-		Mark.PATH:
-			color = Color(0.6, 0.75, 1.0)
-			energy = 1.6
-		Mark.DEST:
-			color = Color(1.0, 1.0, 1.0)
-			energy = 3.0
-		Mark.SELECTED:
-			color = Color(1.0, 0.85, 0.25)
-			energy = 5.0
-		_:
-			frame.visible = false
-			return
-	var m := _lights[id]
-	m.albedo_color = color
-	m.emission = color
-	m.emission_energy_multiplier = energy
-	frame.visible = true
-
-
-func clear_marks() -> void:
-	for id in positions.size():
-		set_mark(id, Mark.NONE)
 
 
 func world_pos(id: int) -> Vector3:

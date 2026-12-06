@@ -26,7 +26,7 @@ const KIND_LOOK := {
 
 var layout := "village"
 var _rng := RandomNumberGenerator.new()
-var _board: Node3D               # StationBoard หรือ SpaceBoard (ใช้ positions / links / world_pos)
+var _board: Node                 # StationBoard หรือ SpaceBoard (ใช้ positions / links / world_pos)
 var _min := Vector2.ZERO         # ขอบเขตกระดาน (หน่วยโลก x,z)
 var _max := Vector2.ZERO
 var _cells := {}                 # Vector2i -> [[a: Vector2, b: Vector2, r: float]] ทางเดิน/สิ่งกีดขวาง
@@ -42,7 +42,7 @@ var _leaves: Array = []
 var _branches: Array = []
 
 
-func build(board: Node3D, layout_name := "village") -> void:
+func build(board: Node, layout_name := "village") -> void:
 	_board = board
 	layout = layout_name
 	_rng.seed = 1984 if layout == "village" else 4242

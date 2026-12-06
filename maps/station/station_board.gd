@@ -1,5 +1,5 @@
 class_name StationBoard
-extends Node3D
+extends Node
 ## แผนที่ 1 "ป่าทมิฬ" — (ผังเดิมจากแบบแปลนยาน ตอนนี้ฉากเป็นหมู่บ้านในหุบป่า ดู ForestWorld)
 ## เริ่มที่ท้ายหมู่บ้าน (ด้านล่าง) เดินขึ้นไปหาศาลหิน Waystone 4 แห่ง (ซ้าย/ขวาด้านบน)
 ## ช่องเก็บของ 2 ฝั่ง (ซ้าย/ขวากลางแผนที่) มีช่องไอเทม/อาวุธ/ชุดเกราะ
@@ -76,18 +76,13 @@ var shops: Dictionary = {}           # แผนที่นี้ไม่ม�
 var enemy_spots: Array = []          # [{tile, monster, retreat, boss}]
 var warps: Array[int] = []
 
-var base_material: Material          # วัสดุฐานช่อง (ว่าง = แผ่นโลหะยาน) ตั้งก่อน build()
-
 var _at: Dictionary = {}             # Vector2 -> id
-var _lights: Array[StandardMaterial3D] = []
-var _frames: Array[MeshInstance3D] = []
 
 
 func build() -> void:
 	_build_layout()
 	_compute_distances()
 	_set_retreats()
-	_build_tiles()
 
 
 # ================================================================ ผังกระดาน
@@ -226,91 +221,6 @@ func _search(node: int, prev: int, left: int, path: Array, result: Dictionary, b
 		_search(n, node, left - 1, path, result, blockers)
 		path.pop_back()
 
-
-# ================================================================ ภาพช่อง
-func _build_tiles() -> void:
-	var base_mat: Material = base_material if base_material else StationTextures.mat("hull", Color(0.85, 0.87, 0.95))
-	var plate_mesh := PlaneMesh.new()
-	plate_mesh.size = Vector2(TILE_SIZE * 0.88, TILE_SIZE * 0.88)
-	var plate_mats := {}
-	for id in positions.size():
-		var p := world_pos(id)
-		add_child(MeshFactory.box(Vector3(TILE_SIZE, TILE_TOP, TILE_SIZE), p - Vector3(0, TILE_TOP / 2.0, 0), base_mat))
-		var type := types[id]
-		if not plate_mats.has(type):
-			plate_mats[type] = StationTextures.tile_mat(type, TYPE_COLORS[type], _plate_energy(type))
-		var plate := MeshInstance3D.new()
-		plate.mesh = plate_mesh
-		plate.material_override = plate_mats[type]
-		plate.position = p + Vector3(0, 0.006, 0)
-		plate.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		add_child(plate)
-		var frame_mat := StandardMaterial3D.new()
-		frame_mat.emission_enabled = true
-		var frame := MeshFactory.box(Vector3(TILE_SIZE + 0.16, 0.06, TILE_SIZE + 0.16), p - Vector3(0, 0.06, 0), frame_mat)
-		frame.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		frame.visible = false
-		add_child(frame)
-		_frames.append(frame)
-		_lights.append(frame_mat)
-		_build_prop(id, p)
-
-
-func _plate_energy(type: String) -> float:
-	match type:
-		"normal": return 0.3
-		"goal": return 1.6
-		"weapon", "armor": return 1.1
-	return 0.8
-
-
-func _build_prop(id: int, p: Vector3) -> void:
-	match types[id]:
-		"chest":
-			var wood := StandardMaterial3D.new()
-			wood.albedo_color = Color(0.55, 0.32, 0.15)
-			add_child(MeshFactory.box(Vector3(0.42, 0.24, 0.28), p + Vector3(0, 0.14, -0.22), wood))
-			add_child(MeshFactory.box(Vector3(0.44, 0.06, 0.3), p + Vector3(0, 0.2, -0.22), MeshFactory.glow_mat(Color(1.0, 0.8, 0.3), 1.5)))
-		"weapon": # ลังอาวุธเปิดฝา
-			var crate := StandardMaterial3D.new()
-			crate.albedo_color = Color(0.35, 0.38, 0.3)
-			add_child(MeshFactory.box(Vector3(0.5, 0.16, 0.22), p + Vector3(0, 0.09, -0.27), crate))
-			add_child(MeshFactory.box(Vector3(0.42, 0.04, 0.06), p + Vector3(0, 0.19, -0.27), MeshFactory.glow_mat(TYPE_COLORS.weapon, 2.0)))
-		"armor": # หุ่นแขวนชุด
-			var stand := StandardMaterial3D.new()
-			stand.albedo_color = Color(0.5, 0.52, 0.6)
-			add_child(MeshFactory.box(Vector3(0.05, 0.4, 0.05), p + Vector3(0, 0.2, -0.3), stand))
-			add_child(MeshFactory.box(Vector3(0.3, 0.22, 0.1), p + Vector3(0, 0.36, -0.3), MeshFactory.glow_mat(TYPE_COLORS.armor, 1.2)))
-
-
-## ไฮไลต์ = กรอบเรืองแสงรอบช่อง (หน้าช่องยังเห็นไอคอนเดิม)
-func set_mark(id: int, mark: Mark) -> void:
-	var frame := _frames[id]
-	var color: Color
-	var energy: float
-	match mark:
-		Mark.PATH:
-			color = Color(0.6, 0.75, 1.0)
-			energy = 1.6
-		Mark.DEST:
-			color = Color(1.0, 1.0, 1.0)
-			energy = 3.0
-		Mark.SELECTED:
-			color = Color(1.0, 0.85, 0.25)
-			energy = 5.0
-		_:
-			frame.visible = false
-			return
-	var m := _lights[id]
-	m.albedo_color = color
-	m.emission = color
-	m.emission_energy_multiplier = energy
-	frame.visible = true
-
-
-func clear_marks() -> void:
-	for id in positions.size():
-		set_mark(id, Mark.NONE)
 
 
 func world_pos(id: int) -> Vector3:

@@ -2,5 +2,5 @@
 
 [ext_resource type="Script" path="res://maps/space/space_game.gd" id="1_space"]
 
-[node name="SpaceMap" type="Node3D"]
+[node name="SpaceMap" type="Node"]
 script = ExtResource("1_space")
