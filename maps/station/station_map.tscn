@@ -1,0 +1,6 @@
+[gd_scene format=3 uid="uid://cqyrxwrmrmvqr"]
+
+[ext_resource type="Script" uid="uid://j5kw7s0qtexd" path="res://maps/station/station_game.gd" id="1_station"]
+
+[node name="StationMap" type="Node3D" unique_id=2096064462]
+script = ExtResource("1_station")
