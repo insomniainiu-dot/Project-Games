@@ -15,6 +15,7 @@ func _init() -> void:
 	panel.offset_left = -290
 	panel.offset_right = -16
 	panel.offset_top = 16
+	panel.grow_horizontal = Control.GROW_DIRECTION_BEGIN # ข้อความยาว (ชื่อ Rare/Epic, gem) ขยายไปทางซ้าย ไม่ล้นจอ
 	add_child(panel)
 	var box := VBoxContainer.new()
 	panel.add_child(box)
@@ -34,12 +35,17 @@ func _init() -> void:
 func refresh(p: PlayerStats, day: int) -> void:
 	_hp_bar.max_value = p.max_hp()
 	_hp_bar.value = p.hp
-	_text.text = "%s  [%s Lv %d]\nHP %d / %d    EXP %d / %d\nATK %d  DEF %d  MAG %d  SPD %d\nGold %d    Day %d    Towns %d/%d\nWeapon: %s\nArmor: %s\nAccessory: %s\nItems: %s" % [
+	var pts := p.unspent_points()
+	_text.text = ("Passive points: %d  (click Passive)\n" % pts if pts > 0 else "") + "%s  [%s Lv %d]\nHP %d / %d    EXP %d / %d\nATK %d  ARM %d  TEC %d  SPD %d\nGold %d    Day %d    Towns %d/%d\n%s\nWeapon: %s\nArmor: %s\nAccessory: %s\nGems: %s\nItems: %s" % [
 		p.name, p.job, p.level,
 		p.hp, p.max_hp(), p.xp, p.exp_needed(),
 		p.stat("atk"), p.stat("def"), p.stat("mag"), p.stat("spd"),
 		p.gold, day, p.towns.size(), GameData.TOWNS.size(),
-		_or_dash(p.weapon), _or_dash(p.armor), _or_dash(p.accessory),
+		"Karma %d (%s)  Renown %d  Scrip %d%s" % [p.karma, "Syndicate" if p.syndicate else "Concord", p.renown, p.scrip,
+			("\nFatigue %d" % p.fatigue if p.fatigue > 0 else "") +
+			("\nDebt %s" % ", ".join(PackedStringArray(p.debts.map(func(d): return "%dG in %d" % [d.amount, d.turns]))) if not p.debts.is_empty() else "")],
+		_or_dash(GameData.display_name(p.weapon)), _or_dash(GameData.display_name(p.armor)), _or_dash(GameData.display_name(p.accessory)),
+		", ".join(PackedStringArray(p.gems.map(func(g): return GameData.gem_name(g) + ("" if p.gem_fits_weapon(g) else " (x)")))) if not p.gems.is_empty() else "-",
 		", ".join(PackedStringArray(p.items)) if not p.items.is_empty() else "-",
 	]
 

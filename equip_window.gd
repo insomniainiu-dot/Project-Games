@@ -7,7 +7,7 @@ extends CanvasLayer
 
 signal closed
 
-const STAT_NAMES := {"hp": "Max HP", "atk": "ATK", "def": "DEF", "mag": "MAG", "spd": "SPD"}
+const STAT_NAMES := {"hp": "Max HP", "atk": "ATK", "def": "ARM", "mag": "TEC", "spd": "SPD", "lck": "LCK"}
 const COLOR_UP := Color(0.5, 1.0, 0.55)
 const COLOR_DOWN := Color(1.0, 0.5, 0.5)
 const COLOR_GOLD := Color(0.95, 0.8, 0.45)
@@ -16,6 +16,7 @@ const DEFAULT_INFO := "Hover or select gear to compare. Click to equip. (Esc = c
 var player: PlayerStats
 var _title: Label
 var _slot_buttons := {} # slot -> Button
+var _gem_buttons: Array = [] # ช่อง Skill Gem (index = ช่อง)
 var _stat_labels := {} # stat key -> Label
 var _gear_title: Label
 var _gear_list: VBoxContainer
@@ -51,7 +52,7 @@ func _unhandled_input(event: InputEvent) -> void:
 func _equip(item: String) -> void:
 	var old := player.equip(item)
 	_refresh()
-	_info.text = "Equipped %s." % item + (" (%s went to your gear bag)" % old if old != "" else "")
+	_info.text = "Equipped %s." % GameData.display_name(item) + (" (%s went to your gear bag)" % GameData.display_name(old) if old != "" else "")
 
 
 func _unequip(slot: String) -> void:
@@ -60,9 +61,35 @@ func _unequip(slot: String) -> void:
 		return
 	if player.unequip(slot):
 		_refresh()
-		_info.text = "Removed %s." % cur
+		_info.text = "Removed %s." % GameData.display_name(cur)
 	else:
 		_info.text = "Your gear bag is full! (%d/%d)" % [player.gear.size(), GameData.MAX_GEAR]
+
+
+func _equip_gem(gem: String) -> void:
+	if player.gems.size() >= CCBalance.GEM_SLOTS:
+		_info.text = "Both gem slots are full. Click a gem slot on the left to remove one first."
+		return
+	player.set_gem(player.gems.size(), gem)
+	_refresh()
+	_info.text = "Socketed %s." % GameData.gem_name(gem)
+
+
+func _remove_gem(slot: int) -> void:
+	var old := player.remove_gem(slot)
+	if old == "":
+		return
+	_refresh()
+	_info.text = "Removed %s (back in your gem bag)." % GameData.gem_name(old)
+
+
+func _preview_gem(gem: String) -> void:
+	_show_stats({})
+	var req := CCBalance.gem_requirement_text(gem)
+	var warn := ""
+	if req != "" and not player.gem_fits_weapon(gem):
+		warn = "\nCan't be used with your current weapon (%s)." % req
+	_info.text = "[Skill Gem] %s%s%s" % [CCBalance.GEMS[gem].desc, "  (%s)" % req if req != "" else "", warn]
 
 
 # ================================================================ แสดงผล
@@ -74,13 +101,25 @@ func _refresh() -> void:
 		if it == "":
 			b.text = "%s:  -  (empty)" % GameData.SLOT_NAMES[slot]
 		else:
-			b.text = "%s:  %s\n    %s" % [GameData.SLOT_NAMES[slot], it, GameData.stat_text(it)]
+			var extra := GameData.weapon_attack_text(it)
+			b.text = "%s:  %s\n    %s%s" % [GameData.SLOT_NAMES[slot], GameData.display_name(it), GameData.stat_text(it), "   " + extra if extra != "" else ""]
+		if GameData.rarity(it) != "common":
+			b.add_theme_color_override("font_color", ItemDB.color(it))
+		else:
+			b.remove_theme_color_override("font_color")
+	for i in CCBalance.GEM_SLOTS:
+		var gb: Button = _gem_buttons[i]
+		gb.text = "Gem %d:  %s" % [i + 1, GameData.gem_name(player.gems[i]) if i < player.gems.size() else "-  (empty)"]
+		gb.remove_theme_color_override("font_color")
+		if i < player.gems.size() and not player.gem_fits_weapon(player.gems[i]):
+			gb.text += "  (%s)" % CCBalance.gem_requirement_text(player.gems[i])
+			gb.add_theme_color_override("font_color", COLOR_DOWN)
 
 	_gear_title.text = "Gear bag  (%d/%d)  -  click to equip" % [player.gear.size(), GameData.MAX_GEAR]
 	for c in _gear_list.get_children():
 		_gear_list.remove_child(c)
 		c.queue_free()
-	if player.gear.is_empty():
+	if player.gear.is_empty() and player.gem_bag.is_empty():
 		var empty := Label.new()
 		empty.text = "(empty)\nBuy weapons and armor at the Smithy\n- the house left of the castle."
 		empty.add_theme_font_size_override("font_size", 18)
@@ -88,13 +127,26 @@ func _refresh() -> void:
 		_gear_list.add_child(empty)
 	for it in player.gear:
 		var b := Button.new()
-		b.text = "%s   [%s]   %s" % [it, GameData.SLOT_NAMES[GameData.ITEMS[it].type], GameData.stat_text(it)]
+		b.text = "%s   [%s]   %s" % [GameData.display_name(it), GameData.SLOT_NAMES[GameData.item(it).type], GameData.stat_text(it)]
+		if GameData.rarity(it) != "common":
+			b.add_theme_color_override("font_color", ItemDB.color(it))
 		b.alignment = HORIZONTAL_ALIGNMENT_LEFT
 		b.custom_minimum_size = Vector2(0, 42)
 		b.add_theme_font_size_override("font_size", 18)
 		b.pressed.connect(_equip.bind(it), CONNECT_DEFERRED) # deferred: ปุ่มนี้จะถูกลบตอนรีเฟรช
 		b.mouse_entered.connect(_preview_equip.bind(it))
 		b.focus_entered.connect(_preview_equip.bind(it))
+		_gear_list.add_child(b)
+	for gem in player.gem_bag:
+		var b := Button.new()
+		var req := CCBalance.gem_requirement_text(gem)
+		b.text = "%s   [Skill Gem]%s" % [GameData.gem_name(gem), "   (%s)" % req if req != "" else ""]
+		b.alignment = HORIZONTAL_ALIGNMENT_LEFT
+		b.custom_minimum_size = Vector2(0, 42)
+		b.add_theme_font_size_override("font_size", 18)
+		b.pressed.connect(_equip_gem.bind(gem), CONNECT_DEFERRED)
+		b.mouse_entered.connect(_preview_gem.bind(gem))
+		b.focus_entered.connect(_preview_gem.bind(gem))
 		_gear_list.add_child(b)
 
 	_show_stats({})
@@ -127,11 +179,13 @@ func _preview_equip(item: String) -> void:
 	for k in GameData.STAT_KEYS:
 		vals[k] = player.preview_stat(k, item)
 	_show_stats(vals)
-	var data: Dictionary = GameData.ITEMS[item]
+	var data := GameData.item(item)
 	var cur := player.equipped(data.type)
-	_info.text = "%s  [%s]  %s - %s\n%s" % [
-		item, GameData.SLOT_NAMES[data.type], GameData.stat_text(item), data.desc,
-		"Replaces: %s" % cur if cur != "" else "Slot is empty.",
+	var atk := GameData.weapon_attack_text(item)
+	var uq := GameData.item_lines(item).replace("\n", "   ") # affix ต่อกันบรรทัดเดียว (ประหยัดความสูง)
+	_info.text = "%s  [%s]  %s - %s%s\n%s%s" % [
+		GameData.display_name(item), GameData.SLOT_NAMES[data.type], GameData.stat_text(item), data.desc, "  " + atk if atk != "" else "",
+		uq + "\n" if uq != "" else "", "Replaces: %s" % GameData.display_name(cur) if cur != "" else "Slot is empty.",
 	]
 
 
@@ -143,9 +197,10 @@ func _preview_remove(slot: String) -> void:
 		return
 	var vals := {}
 	for k in GameData.STAT_KEYS:
-		vals[k] = player.stat(k) - int(GameData.ITEMS[cur].get(k, 0))
+		vals[k] = player.preview_remove_stat(k, slot)
 	_show_stats(vals)
-	_info.text = "%s - %s\nClick to remove it (goes to your gear bag)." % [cur, GameData.ITEMS[cur].desc]
+	var uq := GameData.item_lines(cur).replace("\n", "   ")
+	_info.text = "%s - %s\n%sClick to remove it (goes to your gear bag)." % [GameData.display_name(cur), GameData.item(cur).desc, uq + "\n" if uq != "" else ""]
 
 
 func _preview_none() -> void:
@@ -174,7 +229,7 @@ func _build() -> void:
 	add_child(panel)
 
 	var root := VBoxContainer.new()
-	root.add_theme_constant_override("separation", 12)
+	root.add_theme_constant_override("separation", 8)
 	panel.add_child(root)
 
 	_title = Label.new()
@@ -196,24 +251,43 @@ func _build() -> void:
 	for slot in PlayerStats.SLOTS:
 		var b := Button.new()
 		b.alignment = HORIZONTAL_ALIGNMENT_LEFT
-		b.custom_minimum_size = Vector2(0, 56)
-		b.add_theme_font_size_override("font_size", 18)
+		b.custom_minimum_size = Vector2(0, 50)
+		b.add_theme_font_size_override("font_size", 17)
 		b.pressed.connect(_unequip.bind(slot), CONNECT_DEFERRED)
 		b.mouse_entered.connect(_preview_remove.bind(slot))
 		b.focus_entered.connect(_preview_remove.bind(slot))
 		left.add_child(b)
 		_slot_buttons[slot] = b
+	left.add_child(_section("Skill Gems  (click to remove)"))
+	var gem_row := HBoxContainer.new() # 2 ช่องในแถวเดียว ประหยัดความสูง (จอ 648)
+	gem_row.add_theme_constant_override("separation", 6)
+	left.add_child(gem_row)
+	for i in CCBalance.GEM_SLOTS:
+		var gb := Button.new()
+		gb.alignment = HORIZONTAL_ALIGNMENT_LEFT
+		gb.custom_minimum_size = Vector2(0, 36)
+		gb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		gb.clip_text = true
+		gb.add_theme_font_size_override("font_size", 16)
+		gb.pressed.connect(_remove_gem.bind(i), CONNECT_DEFERRED)
+		gb.mouse_entered.connect(func() -> void:
+			if i < player.gems.size():
+				_preview_gem(player.gems[i]))
+		gem_row.add_child(gb)
+		_gem_buttons.append(gb)
 	left.add_child(_section("Stats"))
 	var grid := GridContainer.new()
-	grid.columns = 2
-	grid.add_theme_constant_override("h_separation", 28)
+	grid.columns = 6 # ชื่อ/ค่า 3 คู่ต่อแถว
+	grid.add_theme_constant_override("h_separation", 14)
 	for k in GameData.STAT_KEYS:
 		var key_label := Label.new()
 		key_label.text = STAT_NAMES[k]
-		key_label.add_theme_font_size_override("font_size", 19)
+		key_label.add_theme_font_size_override("font_size", 17)
+		key_label.add_theme_color_override("font_color", Color(0.75, 0.72, 0.8))
 		grid.add_child(key_label)
 		var val := Label.new()
-		val.add_theme_font_size_override("font_size", 19)
+		val.add_theme_font_size_override("font_size", 17)
+		val.custom_minimum_size = Vector2(62, 0)
 		grid.add_child(val)
 		_stat_labels[k] = val
 	left.add_child(grid)

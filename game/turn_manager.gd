@@ -20,6 +20,7 @@ func setup(state: GameState, walker: BoardWalker, events: TileEvents, piece: Wit
 	_ui.roll_requested.connect(play_turn)
 	_ui.bag_requested.connect(_open_bag)
 	_ui.equip_requested.connect(_open_equip)
+	_ui.passive_requested.connect(_open_passive)
 
 
 func play_turn() -> void:
@@ -27,6 +28,16 @@ func play_turn() -> void:
 		return # ยังทอย/เดินอยู่
 	_busy = true
 	_ui.set_controls_enabled(false)
+	if _state.player.skip_turns > 0: # อีเวนต์สั่ง "หยุด N": ไม่ได้ทอย แต่วันยังเดิน
+		_state.player.skip_turns -= 1
+		await _ui.dialogs.message("You're held up and can't move this turn.%s" %
+			("" if _state.player.skip_turns == 0 else " (%d more)" % _state.player.skip_turns))
+		await _end_day()
+		SaveGame.save(_state)
+		_busy = false
+		_ui.set_controls_enabled(true)
+		_state.notify()
+		return
 	_ui.set_dice_text("Rolling...")
 	var results: Array = await _ui.roll_dice()
 	var total := 0
@@ -42,6 +53,7 @@ func play_turn() -> void:
 	_ui.set_steps_text("")
 	await _events.land(player)
 	await _end_day()
+	SaveGame.save(_state) # เซฟอัตโนมัติทุกสิ้นวัน
 	_busy = false
 	_ui.set_controls_enabled(true)
 	_state.notify()
@@ -51,6 +63,7 @@ func play_turn() -> void:
 func _end_day() -> void:
 	_state.day += 1
 	var player := _state.player
+	await _events.tick_day(player) # หนี้ Syndicate ครบกำหนด
 	var tax := 0
 	for t in player.towns:
 		tax += GameData.TOWNS[t].tax
@@ -66,6 +79,18 @@ func _open_equip() -> void:
 	_busy = true
 	_ui.set_controls_enabled(false)
 	await _ui.equip_window.open(_state.player)
+	_state.notify()
+	_busy = false
+	_ui.set_controls_enabled(true)
+
+
+## หน้าต่าง Passive Tree (ปุ่ม Passive)
+func _open_passive() -> void:
+	if _busy or _ui.is_blocked():
+		return
+	_busy = true
+	_ui.set_controls_enabled(false)
+	await _ui.passive_window.open(_state.player)
 	_state.notify()
 	_busy = false
 	_ui.set_controls_enabled(true)
@@ -94,6 +119,11 @@ func _open_bag() -> void:
 			_state.notify()
 			await _ui.dialogs.message("Used %s. Recovered %d HP." % [item, healed])
 		else:
-			await _ui.dialogs.message("%s can only be used in battle." % item)
+			var where := "can only be used in battle"
+			if GameData.ITEMS[item].get("event_item", false):
+				where = "is used during events"
+			elif GameData.ITEMS[item].get("fabricator_item", false):
+				where = "is used when overclocking at a Fabricator"
+			await _ui.dialogs.message("%s %s." % [item, where])
 	_busy = false
 	_ui.set_controls_enabled(true)
