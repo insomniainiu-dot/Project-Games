@@ -8,7 +8,7 @@
 - **เกมกระดาน RPG แบบปาร์ตี้ 1–4 คน** ธีม **Sci-Fi อวกาศ** ทำด้วย **Godot 4.7 (GDScript)**
 - **ระบบเกมเพลย์** ยึดโครงสร้างแนวเดียวกับ *Dokapon Kingdom: Connect* เป็นต้นแบบ (ทอยเต๋าเดินกระดาน → ต่อสู้มอนสเตอร์/ผู้เล่น → ยึดอาณานิคมเก็บภาษี → ขโมย/แกล้งกัน → จัดอันดับทรัพย์สิน)
 - **ลอกแค่กลไก (mechanics) ห้ามลอกเนื้อหา**: ชื่อ ตัวละคร ภาพ เพลง แผนที่ บทพูด ต้องเป็นของเราเองทั้งหมด (ดู [docs/GDD.md](docs/GDD.md) ข้อ 1.3)
-- **งานภาพ**: **2D-HD** (สไปรต์พิกเซล 2D ในฉาก 3D ที่มีแสงเงาจริง) · กระดานหลัก = **ดาดฟ้าในยาน 90 ช่อง** (`BoardView3D`) + ฉากในยาน Mothership ที่เดินได้ (ดู [docs/SHIP_INTERIOR.md](docs/SHIP_INTERIOR.md)) · แผนที่ 1/2 แสดงผ่าน `HD2DRenderer` — logic ต้องไม่ผูกกับภาพ (ดู [docs/ART_DIRECTION.md](docs/ART_DIRECTION.md))
+- **งานภาพ**: **2D-HD** (สไปรต์พิกเซล 2D ในฉาก 3D ที่มีแสงเงาจริง) · กระดานหลัก = **2 ด่าน ทะเลทราย / ในยาน** (`StageView`) + ฉากในยาน Mothership ที่เดินได้ (ดู [docs/SHIP_INTERIOR.md](docs/SHIP_INTERIOR.md)) · แผนที่ 1/2 แสดงผ่าน `HD2DRenderer` — logic ต้องไม่ผูกกับภาพ (ดู [docs/ART_DIRECTION.md](docs/ART_DIRECTION.md))
 - ทำงานหลาย session/หลายคนพร้อมกัน แบ่งเป็น **Lane** แต่ละ lane เป็นเจ้าของไฟล์ของตัวเอง (ดู [docs/WORKFLOW.md](docs/WORKFLOW.md))
 
 ## 2. ลำดับการอ่านเอกสาร
@@ -25,7 +25,7 @@
 | – | [docs/SHIP_INTERIOR.md](docs/SHIP_INTERIOR.md) | งานกระดานหลัก/ฉากยาน — ผัง 90 ช่อง, ฉาก Mothership, ค่าที่ปรับได้, เซฟ v3 |
 | 8 | [docs/DECISIONS.md](docs/DECISIONS.md) | ก่อนเสนอเปลี่ยนแนวทางใหญ่ — สิ่งที่ตัดสินใจไปแล้ว + เรื่องที่ยังเปิดอยู่ |
 | – | `docs/class_passive_design.md`, `docs/faction_event_design.md` | สเปกละเอียดของระบบอาชีพ/Passive และฝ่าย/อีเวนต์ |
-| – | `combat/README.md`, `dice_duel/README.md` | กติกาการต่อสู้ปัจจุบัน |
+| – | `combat/README.md` | กติกาการต่อสู้ปัจจุบัน |
 | – | `.claude/skills/hd2d-cutout-character/SKILL.md` | งานตัวละคร cutout / ฉาก HD-2D |
 
 ## 3. กฎเหล็ก (ห้ามฝ่า)
@@ -47,7 +47,7 @@
 |---|---|---|
 | `core` | โครงเกม, state, save, ข้อมูลกลาง, ตั้งค่าโปรเจกต์ | `main.*`, `project.godot`, `game_data.gd`, `game/game_state.gd`, `game/save_game.gd`, `game/core/` |
 | `board` | กระดาน, การเดิน, เทิร์น, ผู้เล่นหลายคน, สัปดาห์/อันดับ | `board/`, `game/turn_manager.gd`, `game/match/`, `dice.gd` |
-| `combat` | การต่อสู้ PvE/PvP, AI ในการต่อสู้ | `combat/`, `dice_duel/`, `battle.gd` |
+| `combat` | การต่อสู้ PvE/PvP, AI ในการต่อสู้ | `combat/` |
 | `econ` | ร้าน, ไอเทม, อุปกรณ์, อาณานิคม/ภาษี/ลงทุน | `game/shops.gd`, `game/item_db.gd`, `game/faction_shop.gd`, `game/overclock.gd`, `game/economy/` |
 | `events` | ช่องบนกระดาน, อีเวนต์, ฝ่าย Karma | `game/tile_events.gd`, `game/derelict_visit.gd`, `game/event_*.gd`, `game/events/` |
 | `prog` | อาชีพ, เลเวล, Passive Tree, ค่าพลัง | `game/passive_tree.gd`, `player_stats.gd`, `game/progression/` |
@@ -66,7 +66,7 @@
 $env:GODOT = "C:\path\to\Godot_v4.7.2-stable_win64.exe"
 & $env:GODOT --headless --path . --import                                  # ครั้งแรก / หลังเพิ่ม class_name ใหม่
 & $env:GODOT --headless --path . --script res://tests/cc_tests.gd          # combat
-& $env:GODOT --headless --path . --script res://tests/dd_tests.gd          # dice duel
+& $env:GODOT --headless --path . --script res://tests/stage_tests.gd       # ด่าน ช่อง ร้าน/บอส เซฟ
 & $env:GODOT --headless --path . --script res://tests/event_tests.gd       # events
 & $env:GODOT --headless --path . --script res://tests/passive_tests.gd     # progression
 & $env:GODOT --headless --path . --script res://tools/ui_smoke.gd          # ui smoke

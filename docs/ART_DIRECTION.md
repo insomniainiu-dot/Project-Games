@@ -41,7 +41,7 @@
 - **ส่วนที่เรืองแสง** (จอ, ไฟ, ใบมีดพลังงาน, ดวงตาหุ่นยนต์): วาดลงสไปรต์ปกติ + ทำ **mask แยก** `<name>_emit.png` (ขาว = เรือง) ไว้ใช้กับ glow · ภาพที่วาดด้วยโค้ดได้ mask อัตโนมัติจาก `View2DArt.emission()`
 
 ### ของเก่าธีมแฟนตาซีที่ต้องเปลี่ยน (lane `art` + `core`/`events` สำหรับชื่อ)
-สไปรต์มอนสเตอร์ Skeleton / Goblin (รวมผู้คุมเมือง), ภาพ 2D ของกระดานหลัก (`view2d/view2d_board.gd`, `castle_sheet.png`), ฉากป่า `maps/forest/` และภาพของแผนที่ 1/2 (รอ O-06), ชื่อเงิน/ช่อง/มอนสเตอร์/เมือง → ดูชื่อใหม่ใน GLOSSARY
+สไปรต์มอนสเตอร์ Skeleton / Goblin (รวมผู้คุมเมือง), ฉากป่า `maps/forest/` และภาพของแผนที่ 1/2 (รอ O-06), ชื่อเงิน/ช่อง/มอนสเตอร์/เมือง → ดูชื่อใหม่ใน GLOSSARY
 ของที่ **ใช้ต่อได้** เพราะเข้าธีม: `characters/scout_pixel/` (หมากในโหมด 2D/2D-HD), `world/scenery.gd` (ดาดฟ้ายานรุ่นก่อน), `art/`, ฉากในยาน `scenes/`, `tools/dock_lab`, ฉากอวกาศ `maps/space/space_world.gd` และ `maps/station/station_world.gd` / `station_textures.gd`
 
 ## 4. ไฟล์และการตั้งชื่อ

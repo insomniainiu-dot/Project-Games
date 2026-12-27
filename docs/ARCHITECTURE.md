@@ -22,10 +22,10 @@ Engine: **Godot 4.7.x, GDScript (typed)**, renderer Forward+ (D3D12 บน Windo
 1. **Logic ไม่ import view** — ห้ามอ้าง `Sprite2D`, `MeshInstance3D`, `Camera*`, `Witch`, `Tween` ของภาพ ใน logic
 2. **View ไม่ตัดสินกติกา** — view แค่แสดงผลและส่งการเลือกของผู้เล่น
 3. เพราะเหตุนี้ **2D และ 2D-HD ต่างกันแค่ชั้น view** (ดู ART_DIRECTION ข้อ 5)
-4. Engine ที่ดีอยู่แล้วให้ดูเป็นแบบอย่าง: `combat/cc_battle.gd` และ `dice_duel/dd_battle.gd` (pure, seed ได้, มี event log, replay ได้)
+4. Engine ที่ดีอยู่แล้วให้ดูเป็นแบบอย่าง: `combat/cc_battle.gd` (pure, seed ได้, มี event log, replay ได้)
 
 ### สถานะตอนนี้ (หนี้เทคนิคที่รู้แล้ว)
-- แยกแล้ว: `Board`, `StationBoard`, `SpaceBoard` มีแต่ผัง/กติกา · ภาพกระดานหลักที่ใช้อยู่คือ `StageView` (ด่านทะเลทราย `DesertWorld` / ด่านในยาน `ShipWorld`) · `BoardView3D` คือดาดฟ้ายานรุ่นก่อน เก็บไว้เทียบ · ภาพแผนที่ 1/2 คือ `View2DMap` ซึ่ง `HD2DRenderer` อ่านไปแสดงเป็น 2D-HD · อีกแบบของแต่ละฉาก (`View2DBoard`, `MapView3D`) มีฟังก์ชันชุดเดียวกัน — เพิ่มฟังก์ชันที่เกมเรียกให้ฝั่งหนึ่งต้องเพิ่มอีกฝั่งด้วย · ที่เหลือ: ฟังก์ชันแปลงพิกัด 3D (`tile_pos`, `world_pos`) ยังอยู่ในไฟล์กระดาน และ `station_game.gd`/`space_game.gd` ยังรวมกติกากับ UI
+- แยกแล้ว: `Board`, `StationBoard`, `SpaceBoard` มีแต่ผัง/กติกา · ภาพกระดานหลักที่ใช้อยู่คือ `StageView` (ด่านทะเลทราย `DesertWorld` / ด่านในยาน `ShipWorld`) · ภาพแผนที่ 1/2 คือ `View2DMap` ซึ่ง `HD2DRenderer` อ่านไปแสดงเป็น 2D-HD · อีกแบบของแผนที่ 1/2 (`MapView3D`) มีฟังก์ชันชุดเดียวกัน — เพิ่มฟังก์ชันที่เกมเรียกให้ฝั่งหนึ่งต้องเพิ่มอีกฝั่งด้วย · ที่เหลือ: ฟังก์ชันแปลงพิกัด 3D (`tile_pos`, `world_pos`) ยังอยู่ในไฟล์กระดาน และ `station_game.gd`/`space_game.gd` ยังรวมกติกากับ UI
 - `TurnManager`, `TileEvents`, `BoardWalker` ใช้ interface "piece" แล้ว (ข้อ 4.3) · ภาพฟัง signal `TileEvents.town_freed`, `BoardWalker.choice_started / choice_ended`
 - `GameState` มีผู้เล่นคนเดียว → `MatchState` หลายคน (งาน `core`)
 - `game_data.gd` ใหญ่และทุก lane แตะ → แตกเป็น `game/data/<domain>_data.gd`
@@ -45,10 +45,10 @@ game/
   ai/                      CPU บนกระดาน (ai)
   *.gd                     ไฟล์เดิม (เจ้าของตาม WORKFLOW ข้อ 2)
 board/                     ผังกระดาน + การเดิน (board)
-combat/  dice_duel/        การต่อสู้ (combat)
+combat/                    การต่อสู้ (combat)
 ui/                        หน้าจอ (ui)
 view2d/                    ฉากและสไปรต์ 2D ต้นทางของทุกโหมด (art)
-world/                     ภาพกระดานหลัก (stage_view, desert_*, ship_*), โถงยานแม่ (mothership_hall, lander_kit), ฉากบินออก (flight_kit), ดาดฟ้ายานรุ่นก่อน (board_view_3d, scenery, scene_lighting) + ตัวแสดงผล 2D-HD (hd2d_renderer) (art)
+world/                     ภาพกระดานหลัก (stage_view, desert_*, ship_*), โถงยานแม่ (mothership_hall, lander_kit), ฉากบินออก (flight_kit), ดาดฟ้ารุ่นก่อนสำหรับแล็บ (scenery), แสงและ shader กลาง (scene_lighting) + ตัวแสดงผล 2D-HD (hd2d_renderer) (art)
 scenes/ scripts/ shaders/ ฉากในยานที่เดินได้: Mothership / ยานร้าง (art) — ดู SHIP_INTERIOR.md
 art/                       เท็กซ์เจอร์ placeholder + วัสดุของยาน (art)
 characters/ monsters/ textures/ assets/   ไฟล์ภาพ (art)
@@ -81,7 +81,7 @@ docs/                      เอกสาร (docs) · docs/sessions/ (ทุ�
 เปลี่ยนสัญญาเหล่านี้ = ต้องเขียนในส่วน "สัญญา/Interface" ของ claim file และแจ้งใน PR
 
 ### 4.1 การต่อสู้ (`combat` ⇄ `events`/`board`)
-- เรียกผ่าน bridge เท่านั้น: `CCBridge` (และ `DDBoardBridge`) — lane อื่นห้ามเรียก `CCBattle` ตรง
+- เรียกผ่าน bridge เท่านั้น: `CCBridge` — lane อื่นห้ามเรียก `CCBattle` ตรง
 - ผลลัพธ์การต่อสู้ (Dictionary) อย่างน้อยต้องมี:
   `{ "winner": "a"|"b"|"draw"|"fled", "hp_a": int, "hp_b": int, "exp": int, "gold": int, "drops": Array, "log": Array }`
 - PvP ใช้รูปแบบเดียวกัน (`a`, `b` เป็นผู้เล่นทั้งคู่) → บทลงโทษ Plunder ทำโดย lane `combat` แล้วคืนผลเป็น `{ "plunder": {"type": String, ...} }`
@@ -127,5 +127,5 @@ func place(cell: Vector2i) -> void                       # ย้ายไปช
 - ระบบที่มีตัวเลขสมดุล ต้องมี simulation ใน `tools/` (แบบ `cc_simulate.gd`)
 - ตั้ง seed ทุก test ให้ผลซ้ำได้
 - ก่อน PR: รัน test ของ lane ตัวเอง · ถ้าแตะสัญญาข้อ 4 → รัน test ทั้งหมด
-- ฉากกระดาน: `tools/view_smoke.gd` เปิดฉากหลัก + แผนที่ 1/2 เดินจริงแล้วถ่ายรูป (ไม่ใส่โหมด = ค่าปกติของแต่ละฉาก · ใส่ `flat` / `hd2d` / `diorama` เพื่อบังคับโหมด · ใส่ `main` / `maps` เพื่อตรวจเฉพาะบางฉาก)
+- ฉากกระดาน: `tools/view_smoke.gd` เปิดฉากหลัก + แผนที่ 1/2 เดินจริงแล้วถ่ายรูป (ไม่ใส่โหมด = ค่าปกติของแต่ละฉาก · ใส่ `flat` / `hd2d` / `diorama` เพื่อบังคับโหมดของแผนที่ 1/2 · ใส่ `main` / `maps` เพื่อตรวจเฉพาะบางฉาก)
 - งานภาพ: ใช้ screenshot loop (`-- shot=<path>`) ตาม skill `hd2d-cutout-character` แล้วเปิดดูรูปจริง

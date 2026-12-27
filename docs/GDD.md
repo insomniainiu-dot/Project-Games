@@ -133,7 +133,6 @@
 - **Karma / ฝ่าย / Renown / Scrip** — `faction_event_design.md`
 - **Passive Tree + Charge(Focus)** — `class_passive_design.md`
 - **Overclock อุปกรณ์** — `game/overclock.gd`
-- **Dice Duel** — ระบบต่อสู้ทางเลือก (`dice_duel/`) สลับได้ที่ `COMBAT_SYSTEM`
 
 ---
 
@@ -148,4 +147,4 @@
 - เกม 4 คน 4 สัปดาห์ ≈ 60–90 นาที · 1 เทิร์นเฉลี่ย ≤ 30 วินาที (ไม่รวมการต่อสู้), การต่อสู้ ≤ 90 วินาที
 - คนอันดับ 1 ตอนจบสัปดาห์ 2 ควรชนะ ≤ 55% (simulation) — catch-up ทำงาน
 - อาชีพหลักทุกอาชีพ win rate ใน simulation อยู่ในช่วง 45–55%
-- ทุกตัวเลขอยู่ในไฟล์ balance (`cc_balance.gd`, `dd_balance.gd`, ไฟล์ data) และต้องมี simulation ยืนยันเมื่อปรับ
+- ทุกตัวเลขอยู่ในไฟล์ balance (`cc_balance.gd`, ไฟล์ data) และต้องมี simulation ยืนยันเมื่อปรับ

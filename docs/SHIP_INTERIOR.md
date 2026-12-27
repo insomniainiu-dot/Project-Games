@@ -4,7 +4,7 @@
 เอกสารนี้บอกผัง ไฟล์ที่เกี่ยวข้อง วิธีเปิดดู และค่าที่ปรับได้ · ชื่อที่ผู้เล่นเห็นดู [GLOSSARY.md](GLOSSARY.md)
 
 > **ปรับแล้ว 2026-12-27:** กระดานหลักมี 2 ด่าน (`GameData.STAGES`: `desert` 90 ช่อง ผังเดิมด้านล่าง / `ship` 86 ช่อง) ภาพอยู่ที่ `world/stage_view.gd` และ
-> Mothership ที่เดินได้คือ `game/mothership_visit.gd` + `world/mothership_hall.gd` · หัวข้อ 2 (`BoardView3D`, `Scenery`) คือภาพรุ่นก่อนที่เก็บไว้เทียบ
+> Mothership ที่เดินได้คือ `game/mothership_visit.gd` + `world/mothership_hall.gd`
 
 ## 1. ผังกระดาน (`Board.layout()`)
 
@@ -31,7 +31,8 @@
 | เมืองสองข้าง | 2 |
 | **รวม** | **90** |
 
-- ช่องพิเศษอยู่ที่ `GameData.SPECIAL_TILES` และเมืองอยู่ที่ `GameData.TOWNS` · ช่องที่เหลือวนตาม `GameData.TILE_PATTERN`
+- ตำแหน่ง S, $, T ข้างบนคือตำแหน่งตั้งต้น · เกมใหม่ทุกเกมสุ่มที่ร้านและบอสใหม่ (`BoardPlaces`, เซฟเก็บ `board_seed`)
+- ผู้เล่นเห็นล่วงหน้าแค่จุดเริ่ม ร้าน และบอส · ช่องที่เหลือเป็น `mystery` สุ่มผลจาก `GameData.TILE_PATTERN` ตอนหยุด
 - พิกัดใหม่ทุกอันต้องเป็นช่องที่มีใน `Board.layout()`
 - ผังนี้เป็น logic ล้วน ไม่มีภาพ (ARCHITECTURE ข้อ 1)
 
@@ -39,13 +40,13 @@
 
 | ไฟล์ | หน้าที่ |
 |---|---|
-| `world/board_view_3d.gd` | ช่อง = แผ่นเหล็ก + แผงไฟสีตามชนิดช่อง, ผู้คุมเมือง, ลูกศรเลือกทาง, หมากผู้เล่น |
-| `world/scenery.gd` | ผนังลำยาน, Mothership ในโรงจอด, โมดูล ARMORY / CREW DECK, เครื่องจักร 6 ห้อง, ร้าน SUPPLY, ไฟพื้น, ไฟฉุกเฉินแดง, ลัง/ถัง, ฝุ่นลอย |
+| `world/stage_view.gd` | หน้าช่อง, ป้ายเฉลยผล, บอส, ลูกศรเลือกทาง, หมากผู้เล่น |
+| `world/desert_world.gd`, `world/ship_world.gd` | ฉากของแต่ละด่าน กล้อง แสง แผงร้านและซุ้มบอสที่ย้ายตามช่อง |
+| `world/scenery.gd` | ดาดฟ้ารุ่นก่อน ใช้ใน `tools/art_lab` / `tools/dock_lab` เท่านั้น: ผนังลำยาน, Mothership ในโรงจอด, โมดูล ARMORY / CREW DECK, เครื่องจักร 6 ห้อง, ร้าน SUPPLY, ไฟพื้น, ไฟฉุกเฉินแดง, ลัง/ถัง, ฝุ่นลอย |
 | `world/scene_lighting.gd` | แสงเพดาน, หมอก, กล้องตามผู้เล่น, tilt-shift, post-process |
 | `world/mesh_factory.gd` | `ship_mat()` = วัสดุโลหะจาก `art/placeholder/` |
 
 - ตำแหน่งของตกแต่งใน `scenery.gd` ใช้ **พิกัดกริดกระดาน** แล้วแปลงด้วย `Board.grid_to_world`
-- เปิดเป็นค่าปกติด้วย `look = DIORAMA_3D` ใน `main.gd` · `HD_2D` / `FLAT_2D` คือภาพ 2D ของกระดานเดียวกัน ผังตรงกันแต่ภาพยังเป็นแฟนตาซี
 
 ## 3. ฉากในยาน (`scenes/levels/derelict_corridor.tscn`)
 

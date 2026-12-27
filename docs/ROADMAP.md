@@ -72,5 +72,5 @@
 
 ## M6 — อนาคต
 - **2D-HD ขั้นต่อไป**: ภาพจริงแทนภาพที่วาดด้วยโค้ด, พื้นต่างระดับ/หน้าผา, `CutoutCharacter` ในฉากต่อสู้
-- **Online**: ต่อยอดจาก logic ที่ deterministic + seed RNG + action log (แบบ replay ของ `dd_replay.gd`)
+- **Online**: ต่อยอดจาก logic ที่ deterministic + seed RNG + action log
 - ระบบแปลภาษา (ไทย/อังกฤษ)
