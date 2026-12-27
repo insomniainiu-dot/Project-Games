@@ -28,6 +28,8 @@ static func make(m: Dictionary, rim := Color(1.0, 0.8, 0.55)) -> MonsterSprite3D
 	s._mat.set_shader_parameter("grid", Vector2(m.frames, 2))
 	s._mat.set_shader_parameter("frame_px", size)
 	s._mat.set_shader_parameter("rim_color", rim)
+	var tint: Color = m.get("tint", Color.WHITE)
+	s._mat.set_shader_parameter("tint", Vector3(tint.r, tint.g, tint.b))
 	s.material_override = s._mat
 	s._frames = m.frames
 	s._t = randf() * 2.0

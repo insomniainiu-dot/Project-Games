@@ -69,7 +69,14 @@ func build(place: String, job: String, monster_id: String, weapon := "melee") ->
 	get_tree().root.disable_3d = true # ไม่ต้องวาดกระดานที่ถูกบังอยู่
 
 	var part := place.split(":")
-	var world: DesertKit = BattleShip.new() if part[0] == "ship" else BattleDesert.new()
+	var world: DesertKit
+	match part[0]:
+		"ship":
+			world = BattleShip.new()
+		"planet":
+			world = BattlePlanet.new()
+		_:
+			world = BattleDesert.new()
 	_view.add_child(world)
 	world.build(part[1])
 	fx = BattleFx.new()
@@ -104,6 +111,8 @@ func build(place: String, job: String, monster_id: String, weapon := "melee") ->
 	camera.current = true
 	_aim()
 	var near_props := ["res://art/ship/generator.png", "res://art/ship/cargo.png"] if part[0] == "ship" else ["res://art/desert/boulder.png", "res://art/desert/tree.png"]
+	if part[0] == "planet":
+		near_props = BattlePlanet.near_props(part[1])
 	var near_by := 12.4 if part[0] == "ship" else 10.0 # ทะเลทราย: ต้องอยู่หน้าเนินทรายที่ขอบล่างจอ
 	world.foreground(camera, Vector2(_view.size), [[near_props[0], 0.03, 1.07, near_by, 0.66], [near_props[1], 0.97, 1.05, near_by, 0.66]])
 
