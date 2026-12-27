@@ -13,6 +13,7 @@ var done := {} # สถานที่ -> วันที่ทำกิจก�
 var beaten: Array[String] = [] # บอสที่ชนะแล้ว
 var flying := false # เซฟกลางอวกาศ: กด Continue แล้วกลับมาที่แผนที่
 var pos := Vector2.ZERO
+var travel := "" # วิธีเดินทางในอวกาศ: "fly" = ขับเอง, "dice" = ทอยเต๋า, "" = ยังไม่เคยเลือก
 
 
 func _init() -> void:
@@ -158,7 +159,7 @@ func apply_result(p: PlayerStats, final: Dictionary) -> Dictionary:
 # ================================================================ เซฟ
 func to_dict() -> Dictionary:
 	return {"levels": levels.duplicate(), "hull": hull, "kits": kits, "scrap": scrap, "modules": modules.duplicate(), "module_bag": module_bag.duplicate(),
-		"charge": charge, "done": done.duplicate(), "beaten": beaten.duplicate(), "flying": flying, "pos": [pos.x, pos.y]}
+		"charge": charge, "done": done.duplicate(), "beaten": beaten.duplicate(), "flying": flying, "pos": [pos.x, pos.y], "travel": travel}
 
 
 ## ข้อมูลจากเซฟ (ไม่มี = ยานใหม่)
@@ -181,3 +182,4 @@ func from_dict(d: Dictionary) -> void:
 	flying = bool(d.get("flying", false))
 	var at: Array = d.get("pos", [0, 0])
 	pos = Vector2(at[0], at[1])
+	travel = d.get("travel", "") if d.get("travel", "") in ["fly", "dice"] else ""
