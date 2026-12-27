@@ -5,6 +5,10 @@ extends Node
 ##   await events.land(player)
 
 signal town_freed(cell: Vector2i)
+signal tile_revealed(cell: Vector2i, type: String) # ช่อง "mystery" เฉลยผลที่สุ่มได้
+signal tile_hidden(cell: Vector2i) # จบเหตุการณ์แล้ว ซ่อนช่องเหมือนเดิม
+
+const REVEAL_TIME := 0.75 # ให้เห็นผลที่สุ่มได้ก่อนเหตุการณ์เริ่ม
 
 var _state: GameState
 var _board: Board
@@ -32,14 +36,28 @@ func set_board(board: Board, piece: Node) -> void:
 
 # ================================================================ หยุดบนช่อง
 func land(player: PlayerStats) -> void:
-	match _board.type_of(player.tile):
+	var cell := player.tile
+	var type := _board.type_of(cell)
+	if type != "mystery":
+		await _resolve(player, type)
+		return
+	type = GameData.TILE_PATTERN.pick_random()
+	tile_revealed.emit(cell, type)
+	await get_tree().create_timer(REVEAL_TIME).timeout
+	await _resolve(player, type)
+	tile_hidden.emit(cell)
+
+
+## ผลของช่องชนิด type
+func _resolve(player: PlayerStats, type: String) -> void:
+	match type:
 		"castle":
 			if player.stage == "ship": # อยู่ในยานแล้ว: คอนโซลอยู่ตรงนี้เลย
 				await _visit_castle(player)
 			else:
 				await visit_mothership(player)
 		"town":
-			await _visit_town(player, player.tile)
+			await _visit_town(player, _board.towns[player.tile])
 		"shop":
 			await _shops.visit_shop(player)
 		"smithy":
@@ -176,17 +194,9 @@ func _play_back(path: Array) -> void:
 
 
 # ================================================================ ต่อสู้
-## ระบบต่อสู้ที่ใช้บนกระดาน
-##   "check"     = ช่องเช็ค (res://combat/)
-##   "dice_duel" = Dice Duel (res://dice_duel/ เก็บไว้ สลับกลับได้ที่นี่)
-const COMBAT_SYSTEM := "check"
-
-
-## ต่อสู้กับมอนสเตอร์ — คืนผล "win" / "lose" / "run"
+## ต่อสู้กับมอนสเตอร์ด้วย check combat (res://combat/) — คืนผล "win" / "lose" / "run"
 ## ev (การต่อสู้จากอีเวนต์ ดู EventRunner._fight_request): "opts" (ปรับค่ามอนสเตอร์/บัฟ), "friendly" (แพ้ไม่ถูกส่งกลับปราสาท), "exp_mult"
 func fight(player: PlayerStats, monster_id: String, ev := {}) -> String:
-	if COMBAT_SYSTEM == "dice_duel":
-		return await _fight_dice_duel(player, monster_id)
 	var m: Dictionary = GameData.MONSTERS[monster_id]
 	var drift := player.karma_per_battle() # ของที่มีตราข้ามฝ่ายดึง Karma ทุกครั้งที่เริ่มสู้
 	if drift != 0:
@@ -195,7 +205,7 @@ func fight(player: PlayerStats, monster_id: String, ev := {}) -> String:
 		if switched != "":
 			await _dialogs.message("The mark on your gear pulls at you... Karma %+d.\nYou are now with the %s!" % [drift, EventData.FACTION_NAMES[switched]])
 	var ui := CCBattleUI.new()
-	ui.place = BattleStage.place_for(player.stage, player.tile)
+	ui.place = BattleStage.place_for(player.stage, player.tile, _board != null and _board.towns.has(player.tile))
 	add_child(ui)
 	var final: Dictionary = await ui.start(CCBridge.config(player, monster_id, randi(), ev.get("opts", {})))
 	ui.queue_free()
@@ -213,37 +223,6 @@ func fight(player: PlayerStats, monster_id: String, ev := {}) -> String:
 			await _defeated(player)
 		_:
 			await _dialogs.message("You got away from the %s." % monster_id)
-	_state.notify()
-	return result
-
-
-func _fight_dice_duel(player: PlayerStats, monster_id: String) -> String:
-	var m: Dictionary = GameData.MONSTERS[monster_id]
-	if player.items.has("Smoke Bomb"):
-		var pick := await _dialogs.choose("A %s blocks your way!" % monster_id, ["Fight!", "Use Smoke Bomb (escape)"])
-		if pick == 1:
-			player.items.erase("Smoke Bomb")
-			_state.notify()
-			await _dialogs.message("You vanished in the smoke!")
-			return "run"
-
-	var ui := DDBattleUI.new()
-	add_child(ui)
-	var final: Dictionary = await ui.start(DDBoardBridge.config(player, monster_id, randi()), "ai",
-		m.get("dd_personality", "aggressive"), 1, DDBoardBridge.portraits(monster_id))
-	ui.queue_free()
-	player.hp = final.fighters[0].hp
-
-	var result := "run"
-	if final.winner == 0:
-		result = "win"
-		await _victory(player, m)
-	elif final.winner == 1:
-		result = "lose"
-		await _defeated(player)
-	else:
-		player.hp = maxi(1, player.hp)
-		await _dialogs.message("Neither side could win. The %s runs off." % monster_id)
 	_state.notify()
 	return result
 
@@ -324,9 +303,9 @@ func _visit_castle(player: PlayerStats) -> void:
 				return
 
 
-func _visit_town(player: PlayerStats, cell: Vector2i) -> void:
-	var town: Dictionary = GameData.TOWNS[cell]
-	if player.towns.has(cell):
+func _visit_town(player: PlayerStats, id: Vector2i) -> void:
+	var town: Dictionary = GameData.TOWNS[id]
+	if player.towns.has(id):
 		await _visit_free_town(player, town)
 		return
 	var pick := await _dialogs.choose("%s is ruled by the %s!\nFight to free the town?" % [town.name, town.guard], ["Fight!", "Not now"])
@@ -334,8 +313,8 @@ func _visit_town(player: PlayerStats, cell: Vector2i) -> void:
 		return
 	var result := await fight(player, town.guard)
 	if result == "win":
-		player.towns.append(cell)
-		town_freed.emit(cell)
+		player.towns.append(id)
+		town_freed.emit(_board.town_cell(id))
 		_state.notify()
 		await _dialogs.message("%s is free! It will pay you %d Gold every day." % [town.name, town.tax])
 		if player.towns.size() == GameData.TOWNS.size():
@@ -383,5 +362,5 @@ func _visit_free_town(player: PlayerStats, town: Dictionary) -> void:
 
 ## เอาผู้คุมของเมืองที่ปลดปล่อยแล้วออก (หลังโหลดเซฟ)
 func refresh_town_guards() -> void:
-	for cell in _state.player.towns:
-		town_freed.emit(cell)
+	for id in _state.player.towns:
+		town_freed.emit(_board.town_cell(id)) # เมืองของด่านอื่น = NO_TILE (view ข้ามให้)
