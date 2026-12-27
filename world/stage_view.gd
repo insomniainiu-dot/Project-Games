@@ -1,13 +1,14 @@
 class_name StageView
 extends Node3D
-## ภาพของกระดานหลัก = look DIORAMA_3D ใน main.gd: ช่องหินแกะ + ฉากของด่าน (DesertWorld / ShipWorld) + ผู้คุมเมือง + ลูกศรเลือกทาง
-## ฟังก์ชันชุดเดียวกับ View2DBoard:
-##   view.build(board, rng); var piece := view.make_piece()
+## ภาพของกระดานหลัก: ช่องหินแกะ + ฉากของด่าน (DesertWorld / ShipWorld) + ผู้คุมเมือง + ลูกศรเลือกทาง
+## ใช้:
+##   view.build(board); var piece := view.make_piece()
 ##   view.remove_guard(cell) / view.show_choices(cells) / view.hide_choices()
+##   view.reveal_tile(cell, type) / view.hide_tile(cell)
 ## โทนแสงของด่านเลือกที่ DesertWorld.mood_name / ShipWorld.mood_name ก่อนเรียก build
 
 # ลำดับหน้าช่องใน art/desert/tiles.png และ art/ship/tiles.png (วาดด้วย scripts/tools/gen_board_tiles.gd)
-const TILE_ART: Array[String] = ["castle", "town", "shop", "smithy", "battle", "item", "gold", "trap", "event", "derelict", "empty"]
+const TILE_ART: Array[String] = ["castle", "town", "shop", "smithy", "battle", "item", "gold", "trap", "event", "derelict", "empty", "boss"]
 
 var _world: DesertKit # DesertWorld หรือ ShipWorld
 var _tiles: Dictionary = {}  # Vector2i -> MeshInstance3D
@@ -15,7 +16,7 @@ var _guards: Dictionary = {} # Vector2i -> MonsterSprite3D
 var _markers: Array[Node3D] = []
 
 
-func build(board: Board, _rng: RandomNumberGenerator = null) -> void:
+func build(board: Board) -> void:
 	var in_ship := board.stage == "ship"
 	_build_tiles(board, (ShipWorld.FLIGHT_MOODS[ShipWorld.mood_name] if in_ship else DesertKit.MOODS[DesertWorld.mood_name]).sand_light)
 	if in_ship:
@@ -28,11 +29,12 @@ func build(board: Board, _rng: RandomNumberGenerator = null) -> void:
 		add_child(desert)
 		desert.build(board)
 		_world = desert
-	for cell in GameData.stage_towns(board.stage):
-		var g := MonsterSprite3D.make(GameData.MONSTERS[GameData.TOWNS[cell].guard])
+	for cell: Vector2i in board.towns:
+		var g := MonsterSprite3D.make(GameData.MONSTERS[GameData.TOWNS[board.towns[cell]].guard])
 		g.position = Board.tile_pos(cell) + Vector3(0, 0, -0.15)
 		add_child(g)
 		_guards[cell] = g
+		_set_face(cell, "boss")
 
 
 func make_piece() -> Witch:
@@ -46,6 +48,39 @@ func remove_guard(cell: Vector2i) -> void:
 	if _guards.has(cell):
 		_guards[cell].queue_free()
 		_guards.erase(cell)
+		_set_face(cell, "town")
+
+
+## ช่องที่ซ่อนไว้เฉลยผล: หน้าช่องเปลี่ยน และป้ายสัญลักษณ์เด้งขึ้นเหนือหัว
+func reveal_tile(cell: Vector2i, type: String) -> void:
+	_set_face(cell, type)
+	var badge := Sprite3D.new()
+	badge.texture = load("res://art/desert/tiles.png")
+	badge.region_enabled = true
+	badge.region_rect = Rect2(TILE_ART.find(type) * 48 + 3, 3, 42, 42)
+	badge.pixel_size = 0.0184
+	badge.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	badge.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
+	badge.no_depth_test = true
+	badge.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	badge.position = Board.tile_pos(cell) + Vector3(0, 1.5, 0)
+	badge.scale = Vector3.ONE * 0.2
+	add_child(badge)
+	var tw := badge.create_tween()
+	tw.tween_property(badge, "scale", Vector3.ONE, 0.18).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	tw.parallel().tween_property(badge, "position:y", badge.position.y + 0.45, 0.18)
+	tw.tween_interval(0.75)
+	tw.tween_property(badge, "modulate:a", 0.0, 0.2)
+	tw.tween_callback(badge.queue_free)
+
+
+func hide_tile(cell: Vector2i) -> void:
+	_set_face(cell, "mystery")
+
+
+## หน้าช่อง ("mystery" ใช้แผ่นเรียบเดียวกับ "empty" จึงดูไม่ออกว่าช่องไหนปลอดภัย)
+func _set_face(cell: Vector2i, type: String) -> void:
+	_tiles[cell].set_instance_shader_parameter("kind", float(TILE_ART.find("empty" if type == "mystery" else type)))
 
 
 ## ช่องที่เลือกได้เรืองแสงเต้นเป็นจังหวะ มีลูกศรลอยอยู่ข้างบน และกล้องถอยให้เห็นทาง
@@ -87,8 +122,8 @@ func _build_tiles(board: Board, sand: Color) -> void:
 		tile.material_override = m
 		tile.position = Board.tile_pos(cell) - Vector3(0, mesh.size.y * 0.5, 0)
 		add_child(tile)
-		tile.set_instance_shader_parameter("kind", float(TILE_ART.find(board.type_of(cell))))
 		_tiles[cell] = tile
+		_set_face(cell, board.type_of(cell))
 
 
 ## ลูกศรทองลอยอยู่เหนือช่องที่เลือกได้
@@ -106,7 +141,9 @@ func _make_marker(cell: Vector2i) -> Node3D:
 	cone.no_depth_test = true
 	cone.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	marker.add_child(cone)
-	BoardView3D.bob(cone, 0.15)
+	var t := cone.create_tween().set_loops() # ลอยเด้ง
+	t.tween_property(cone, "position:y", 0.15, 0.4).set_trans(Tween.TRANS_SINE)
+	t.tween_property(cone, "position:y", 0.0, 0.4).set_trans(Tween.TRANS_SINE)
 	return marker
 
 

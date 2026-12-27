@@ -25,6 +25,7 @@ func build(board: Board) -> void:
 	haze = 0.3
 	setup_flight(mood_name)
 	RenderingServer.directional_soft_shadow_filter_set_quality(RenderingServer.SHADOW_QUALITY_SOFT_HIGH)
+	_find_stands(board)
 	_build_environment()
 	_cam = BoardCamera.new()
 	add_child(_cam)
@@ -38,6 +39,7 @@ func build(board: Board) -> void:
 	_build_engine_wing()
 	_build_cargo()
 	_build_lamps()
+	_build_stands()
 	_build_dust()
 	_build_post_fx()
 
@@ -66,10 +68,14 @@ static func _w(gx: float, gy: float, y := 0.0) -> Vector3:
 func _put(n: String, gx: float, gy: float, flip := 1.0, grow := 1.0) -> MeshInstance3D:
 	var tex: Texture2D = load("res://art/ship/%s.png" % n)
 	var limit := _board.max_height(gx, gy, tex.get_width() * px * grow * 0.5)
-	return _ship_prop(n, _w(gx, gy), flip, minf(grow, maxf(limit, 0.2) / (tex.get_height() * px)))
+	var p := _ship_prop(n, _w(gx, gy), flip, minf(grow, maxf(limit, 0.2) / (tex.get_height() * px)))
+	p.visible = _standing or not _taken(gx, gy, tex.get_width() * px * grow * 0.4)
+	return p
 
 
 func _pylon(gx: float, gy: float) -> void:
+	if _taken(gx, gy):
+		return
 	var l := _put("lantern", gx, gy)
 	_light(l.position + Vector3(0, (l.mesh as QuadMesh).size.y * 0.86, 0.3), MINT.lerp(LAMP, 0.35), 1.3, 3.4)
 
@@ -239,7 +245,7 @@ func _build_garden_wing() -> void:
 
 # ================================================================ ปีกขวา: ห้องเครื่อง เฟืองกับลูกสูบ
 func _build_engine_wing() -> void:
-	_module(14.7, -2.2, 1.9, 1.7, "ARMORY", LAMP)
+	_module(14.7, -2.2, 1.9, 1.7, "ARMORY" if _board.type_of(Vector2i(15, 0)) == "smithy" else "", LAMP)
 	var z := BACK + 0.75
 	for q: Array in [[16.55, 1.25, 0.95, 0.7], [18.05, 1.75, 0.62, -1.07], [18.55, 0.75, 0.42, 1.55]]: # เฟืองขบกัน
 		_gear(Vector3(_w(q[0], 0).x, q[1], z), q[2], q[3], Color(1.6, 1.05, 0.75) if q[2] < 0.7 else Color(1.1, 1.15, 1.2))
@@ -261,7 +267,7 @@ func _hot_light(at: Vector3, energy: float, radius: float) -> void:
 ## ทางเข้าดาดฟ้าที่ถูกยึด ("เมือง" ของด่านนี้)
 func _town(side: float, cell: Vector2i, glow: Color) -> void:
 	var x := float(cell.x)
-	_module(x + side * 1.55, 1.15, 2.1, 1.75, String(GameData.TOWNS[cell].name).to_upper(), glow)
+	_module(x + side * 1.55, 1.15, 2.1, 1.75, String(GameData.TOWNS[_board.towns[cell]].name).to_upper() if _board.towns.has(cell) else "", glow)
 	_module(x + side * 1.9, 4.95, 1.7, 1.2, "", glow)
 	_hull(Vector3(0.5, 2.6, 0.5), _w(x + side * 2.6, 3.0, 1.3), RIB)
 	_plate(x - 0.62, 2.38, x + 0.62, 3.62, 0.05, MONO)
@@ -282,7 +288,8 @@ func _build_cargo() -> void:
 	_put("pump", 7.4, 10.3)
 	_put("pump", 10.6, 10.3, -1.0)
 	_put("cargo", 9.05, 10.2)
-	_label(_w(9.05, 10.5, 0.85), "SUPPLY", 24)
+	if _board.type_of(Vector2i(9, 8)) == "shop":
+		_label(_w(9.05, 10.5, 0.85), "SUPPLY", 24)
 	_put("cargo", 2.4, 10.4, -1.0)
 	_put("planter", 3.6, 10.3)
 	_put("pump", 15.4, 10.9)
@@ -292,6 +299,42 @@ func _build_cargo() -> void:
 	for r: Array in [[0.09, 7.0], [0.06, 7.13]]: # ท่อเดินตามพื้น
 		for q: Array in [[2.55, 8.45], [9.55, 15.45]]:
 			_box(Vector3((q[1] - q[0]) * Board.STEP, r[0], r[0]), _w((q[0] + q[1]) * 0.5, r[1], r[0] * 0.5), _dark_metal)
+
+
+# ================================================================ ร้านและเมืองที่สุ่มที่ได้
+var _standing := false # กำลังวางของของแผงร้านเอง
+
+
+func _build_stands() -> void:
+	_standing = true
+	for cell: Vector2i in _board.tile_types:
+		var type := _board.type_of(cell)
+		if not type in ["shop", "smithy", "town"] or BoardPlaces.has_own_scenery("ship", cell, type):
+			continue
+		var at := BoardPlaces.stand("ship", cell)
+		if type == "town":
+			_deck_gate(at.x, at.y, GameData.TOWNS[_board.towns[cell]].name)
+			continue
+		var p := _put("cargo" if type == "shop" else "suits", at.x, at.y)
+		var h := (p.mesh as QuadMesh).size.y
+		var front := BoardPlaces.in_front("ship", cell)
+		_light(p.position + Vector3(0, h * 0.8, 0.7), MINT if type == "shop" else LAMP, 1.4, 2.8)
+		_label(p.position + Vector3(0, h * 0.7 if front else (h + 0.14 if type == "shop" else h * 0.9), 0.33 if front else 0.06), "SUPPLY" if type == "shop" else "ARMORY", 24)
+	_standing = false
+
+
+## กรอบประตูดาดฟ้าหลังบอส
+func _deck_gate(gx: float, gy: float, title: String) -> void:
+	var p := _w(gx, gy)
+	var glow := EMBER if gx > MID else MINT
+	for s: float in [-1.0, 1.0]:
+		_hull(Vector3(0.36, 1.9, 0.4), p + Vector3(s * 0.98, 0.95, 0), RIB)
+		_hull(Vector3(0.5, 0.22, 0.52), p + Vector3(s * 0.98, 0.11, 0), MONO)
+		_strip(Vector3(0.035, 1.3, 0.03), p + Vector3(s * 0.78, 0.95, 0.2), 1.8, glow)
+		_light(p + Vector3(s * 0.9, 1.0, 0.6), glow, 1.0, 2.2)
+	_hull(Vector3(2.4, 18 * px, 0.5), p + Vector3(0, 1.98, 0), TRIM)
+	_strip(Vector3(1.5, 0.03, 0.03), p + Vector3(0, 1.72, 0.2), 1.8, glow)
+	_label(p + Vector3(0, 1.98, 0.3), title.to_upper(), 26)
 
 
 func _build_lamps() -> void:

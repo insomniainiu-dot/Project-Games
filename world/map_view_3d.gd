@@ -67,9 +67,11 @@ func build(board: Node, layout: String) -> void:
 	_camera.current = true
 	_pointer = Node3D.new()
 	add_child(_pointer)
-	var cone := BoardView3D.make_cone(0.25, 0.45, 3.0)
+	var cone := _cone(0.25, 0.45, 3.0)
 	_pointer.add_child(cone)
-	BoardView3D.bob(cone, 0.2)
+	var t := cone.create_tween().set_loops() # ลอยเด้ง
+	t.tween_property(cone, "position:y", 0.2, 0.4).set_trans(Tween.TRANS_SINE)
+	t.tween_property(cone, "position:y", 0.0, 0.4).set_trans(Tween.TRANS_SINE)
 	_pointer.visible = false
 
 
@@ -233,8 +235,39 @@ func warp_piece(piece: Node, index: int, tile: int) -> void:
 	await grow.finished
 
 
+## สไปรต์มอนสเตอร์ยืนที่จุด feet
+static func _monster(monster: String, feet: Vector3) -> Sprite3D:
+	var m: Dictionary = GameData.MONSTERS[monster]
+	var s := Sprite3D.new()
+	s.texture = load(m.sprite)
+	s.hframes = m.frames
+	s.vframes = 2
+	var height := 1.1 * float(m.scale)
+	s.pixel_size = height / (s.texture.get_height() / 2.0)
+	s.billboard = BaseMaterial3D.BILLBOARD_FIXED_Y
+	s.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
+	s.alpha_cut = SpriteBase3D.ALPHA_CUT_DISCARD
+	s.shaded = true
+	s.modulate = m.tint
+	s.position = feet + Vector3(0, height / 2.0, 0)
+	return s
+
+
+## กรวยเรืองแสงชี้ลง
+static func _cone(radius: float, height: float, energy: float) -> MeshInstance3D:
+	var cone := MeshInstance3D.new()
+	var mesh := CylinderMesh.new()
+	mesh.top_radius = radius
+	mesh.bottom_radius = 0.0
+	mesh.height = height
+	cone.mesh = mesh
+	cone.material_override = MeshFactory.glow_mat(Color(1.0, 0.85, 0.3), energy)
+	cone.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	return cone
+
+
 func add_enemy(tile: int, monster: String) -> Sprite3D:
-	var s := BoardView3D.make_monster(monster, _board.world_pos(tile) - Vector3(0, 0, _layout.enemy_back))
+	var s := _monster(monster, _board.world_pos(tile) - Vector3(0, 0, _layout.enemy_back))
 	add_child(s)
 	_enemies.append(s)
 	return s

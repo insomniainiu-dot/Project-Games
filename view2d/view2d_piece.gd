@@ -14,7 +14,6 @@ const BREATH_FPS := 1.5
 const BLINK_TIME := 0.2
 const HOP := 6.0          # ความสูงกระโดดต่อช่อง (พิกเซล)
 
-var cell_to_pos: Callable = View2DBoard.cell_pos # แปลงช่อง -> ตำแหน่งบนฉาก (เปลี่ยนได้)
 var sprite: Sprite2D
 var walking := false
 
@@ -66,14 +65,6 @@ func _process(delta: float) -> void:
 
 
 # ================================================================ interface ที่ logic ใช้
-func place(cell: Vector2i) -> void:
-	position = cell_to_pos.call(cell)
-
-
-func move_to(cell: Vector2i, duration: float) -> void:
-	await step_to(cell_to_pos.call(cell), duration)
-
-
 func play(anim: String) -> void:
 	walking = anim == "walk"
 
