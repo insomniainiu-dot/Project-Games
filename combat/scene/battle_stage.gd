@@ -21,6 +21,7 @@ const LOOKS := {
 	"fireball": {"how": "above", "colors": BattleFx.MIND, "heavy": 1.0},
 	"twin_stab": {"how": "melee", "colors": BattleFx.STEEL, "heavy": 0.5, "twice": true},
 	"charged_shot": {"how": "shot", "colors": BattleFx.EMBER, "heavy": 1.2, "charge": true},
+	"overload_shot": {"how": "shot", "colors": BattleFx.PSI, "heavy": 1.1, "charge": true},
 	"deploy_drone": {"how": "drone", "colors": BattleFx.PSI, "heavy": 0.0},
 	"blood_siphon": {"how": "melee", "colors": BattleFx.BLOOD, "heavy": 0.7},
 	"singularity": {"how": "hole", "colors": BattleFx.MIND, "heavy": 1.5},
@@ -188,7 +189,7 @@ func _pose_of(skill: String) -> String:
 		"melee":
 			return "attack"
 		"shot":
-			return "attack" if _job == "Marksman" else "cast"
+			return "attack" if _job in ["Marksman", "Onyx"] else "cast"
 		"orb":
 			return "attack" if skill == "attack" and _job == "Psion" else "cast"
 	return "cast"

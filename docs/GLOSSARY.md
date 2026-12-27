@@ -63,7 +63,7 @@
 | `karma`, `renown` | Karma, Renown | ระบบฝ่าย (ของเรา) |
 
 ## อาชีพ (ดู `class_passive_design.md`)
-Vanguard · Marksman · Engineer · Psion · Infiltrator (+ อาชีพขั้นสูงอาชีพละ 2)
+Vanguard · Marksman · Engineer · Psion · Infiltrator · Onyx (+ อาชีพขั้นสูงอาชีพละ 2)
 
 ## ฝ่าย (ดู `faction_event_design.md`)
 Beacon Concord (ดี) · Freeport Guild (กลาง) · Redline Syndicate (ชั่ว)

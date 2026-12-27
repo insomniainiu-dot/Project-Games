@@ -1,6 +1,6 @@
 class_name PassiveTree
 ## Passive Tree ต้นเดียวใช้ร่วมทุกอาชีพ (ดู docs/class_passive_design.md)
-## รูปดาว 5 แฉก: แฉกละ 9 โหนด (จุดเริ่ม, โหนดเล็ก 4, Notable 3, Keystone 1) + สะพาน 5 + HUB 1 = 51 โหนด
+## รูปดาว 6 แฉก: แฉกละ 9 โหนด (จุดเริ่ม, โหนดเล็ก 4, Notable 3, Keystone 1) + สะพาน 6 + HUB 1 = 61 โหนด
 ##
 ## เพิ่ม-แก้โหนดได้ที่ NODES ที่เดียว:
 ##   type  : "start" / "small" / "notable" / "keystone" / "bridge" / "hub"
@@ -17,6 +17,7 @@ const ACTIVE_MODS: Array[String] = [
 	"first_slot_bonus.attack", "perfect_armor_pierce", "first_strike", "long_skill_mult", "short_skill_mult",
 	"drone_turns", "regen", "start_barrier", "drone_mult", "attack_mult",
 	"start_focus", "burn_turns", "check_bonus.block_tec", "stat_pct.mag", "stat_pct.hp",
+	"first_slot_bonus.overload_shot", "crit_mult.overload_shot",
 	"dodge_penalty", "gold_bonus", "reroll_first_fail", "perfect_mult", "imperfect_mult",
 	"counter_mult", "attack_uses_avg_tec", "drone_check_bonus", "poison_bonus", "first_turn_attack_slots",
 ]
@@ -27,6 +28,7 @@ const ARM_COLORS := {
 	"machine": Color(0.95, 0.85, 0.25),
 	"psi": Color(0.7, 0.45, 1.0),
 	"shadow": Color(0.35, 0.85, 0.45),
+	"arsenal": Color(0.3, 0.5, 1.0),
 	"bridge": Color(0.55, 0.85, 0.95),
 	"hub": Color(0.92, 0.92, 0.92),
 }
@@ -51,81 +53,99 @@ const NODES := {
 	"juggernaut": {"type": "keystone", "arm": "assault", "name": "Juggernaut", "at": Vector2(-90, 1.03), "links": [],
 		"mods": {"block_cut": 0.4, "no_dodge": true}, "desc": "Block cuts 40% per slot (was 30%).\nBUT you can't Dodge."},
 
-	# ------------------------------------------------ Precision (Marksman) มุม -18
-	"precision_start": {"type": "start", "arm": "precision", "job": "Marksman", "name": "Marksman", "at": Vector2(-18, 0.40),
+	# ------------------------------------------------ Precision (Marksman) มุม -30
+	"precision_start": {"type": "start", "arm": "precision", "job": "Marksman", "name": "Marksman", "at": Vector2(-30, 0.40),
 		"links": ["precision_in", "precision_l", "precision_r"]},
-	"precision_in": {"type": "small", "arm": "precision", "at": Vector2(-18, 0.22), "links": ["hub"], "stats": {"atk": 2}},
-	"precision_l": {"type": "small", "arm": "precision", "at": Vector2(-29, 0.55), "links": ["steady_aim"], "stats": {"spd": 2}},
-	"precision_r": {"type": "small", "arm": "precision", "at": Vector2(-7, 0.55), "links": ["weak_point"], "stats": {"atk": 2}},
-	"steady_aim": {"type": "notable", "arm": "precision", "name": "Steady Aim", "at": Vector2(-33, 0.71), "links": ["precision_out"],
+	"precision_in": {"type": "small", "arm": "precision", "at": Vector2(-30, 0.22), "links": ["hub"], "stats": {"atk": 2}},
+	"precision_l": {"type": "small", "arm": "precision", "at": Vector2(-41, 0.55), "links": ["steady_aim"], "stats": {"spd": 2}},
+	"precision_r": {"type": "small", "arm": "precision", "at": Vector2(-19, 0.55), "links": ["weak_point"], "stats": {"atk": 2}},
+	"steady_aim": {"type": "notable", "arm": "precision", "name": "Steady Aim", "at": Vector2(-45, 0.71), "links": ["precision_out"],
 		"mods": {"first_slot_bonus.attack": 20}, "desc": "Attack: the first slot gets +20% chance."},
-	"weak_point": {"type": "notable", "arm": "precision", "name": "Weak Point", "at": Vector2(-3, 0.71), "links": ["precision_out"],
+	"weak_point": {"type": "notable", "arm": "precision", "name": "Weak Point", "at": Vector2(-15, 0.71), "links": ["precision_out"],
 		"mods": {"perfect_armor_pierce": 0.25}, "desc": "Any Perfect hit ignores 25% of the target's ARM."},
-	"precision_out": {"type": "small", "arm": "precision", "at": Vector2(-18, 0.79), "links": ["quick_draw"], "stats": {"lck": 3}},
-	"quick_draw": {"type": "notable", "arm": "precision", "name": "Quick Draw", "at": Vector2(-18, 0.91), "links": ["one_shot"],
+	"precision_out": {"type": "small", "arm": "precision", "at": Vector2(-30, 0.79), "links": ["quick_draw"], "stats": {"lck": 3}},
+	"quick_draw": {"type": "notable", "arm": "precision", "name": "Quick Draw", "at": Vector2(-30, 0.91), "links": ["one_shot"],
 		"mods": {"first_strike": true}, "desc": "Round 1 of every battle: you always act first."},
-	"one_shot": {"type": "keystone", "arm": "precision", "name": "One Shot", "at": Vector2(-18, 1.03), "links": [],
+	"one_shot": {"type": "keystone", "arm": "precision", "name": "One Shot", "at": Vector2(-30, 1.03), "links": [],
 		"mods": {"long_skill_mult": 1.4, "short_skill_mult": 0.6}, "desc": "Moves with 4+ slots deal x1.4 damage.\nBUT moves with 1-2 slots deal x0.6."},
 
-	# ------------------------------------------------ Machine (Engineer) มุม 54
-	"machine_start": {"type": "start", "arm": "machine", "job": "Engineer", "name": "Engineer", "at": Vector2(54, 0.40),
+	# ------------------------------------------------ Machine (Engineer) มุม 30
+	"machine_start": {"type": "start", "arm": "machine", "job": "Engineer", "name": "Engineer", "at": Vector2(30, 0.40),
 		"links": ["machine_in", "machine_l", "machine_r"]},
-	"machine_in": {"type": "small", "arm": "machine", "at": Vector2(54, 0.22), "links": ["hub"], "stats": {"mag": 2}},
-	"machine_l": {"type": "small", "arm": "machine", "at": Vector2(43, 0.55), "links": ["overclocked_drones"], "stats": {"def": 2}},
-	"machine_r": {"type": "small", "arm": "machine", "at": Vector2(65, 0.55), "links": ["auto_repair"], "stats": {"mag": 2}},
-	"overclocked_drones": {"type": "notable", "arm": "machine", "name": "Overclocked Drones", "at": Vector2(39, 0.71), "links": ["machine_out"],
+	"machine_in": {"type": "small", "arm": "machine", "at": Vector2(30, 0.22), "links": ["hub"], "stats": {"mag": 2}},
+	"machine_l": {"type": "small", "arm": "machine", "at": Vector2(19, 0.55), "links": ["overclocked_drones"], "stats": {"def": 2}},
+	"machine_r": {"type": "small", "arm": "machine", "at": Vector2(41, 0.55), "links": ["auto_repair"], "stats": {"mag": 2}},
+	"overclocked_drones": {"type": "notable", "arm": "machine", "name": "Overclocked Drones", "at": Vector2(15, 0.71), "links": ["machine_out"],
 		"mods": {"drone_turns": 1}, "desc": "Drones last 1 more turn."},
-	"auto_repair": {"type": "notable", "arm": "machine", "name": "Auto-Repair", "at": Vector2(69, 0.71), "links": ["machine_out"],
+	"auto_repair": {"type": "notable", "arm": "machine", "name": "Auto-Repair", "at": Vector2(45, 0.71), "links": ["machine_out"],
 		"mods": {"regen": 2}, "desc": "Heal 2 HP at the start of each of your turns."},
-	"machine_out": {"type": "small", "arm": "machine", "at": Vector2(54, 0.79), "links": ["kinetic_barrier"], "stats": {"def": 2}},
-	"kinetic_barrier": {"type": "notable", "arm": "machine", "name": "Kinetic Barrier", "at": Vector2(54, 0.91), "links": ["full_automation"],
+	"machine_out": {"type": "small", "arm": "machine", "at": Vector2(30, 0.79), "links": ["kinetic_barrier"], "stats": {"def": 2}},
+	"kinetic_barrier": {"type": "notable", "arm": "machine", "name": "Kinetic Barrier", "at": Vector2(30, 0.91), "links": ["full_automation"],
 		"mods": {"start_barrier": 10}, "desc": "Start each battle with a barrier that absorbs 10 damage."},
-	"full_automation": {"type": "keystone", "arm": "machine", "name": "Full Automation", "at": Vector2(54, 1.03), "links": [],
+	"full_automation": {"type": "keystone", "arm": "machine", "name": "Full Automation", "at": Vector2(30, 1.03), "links": [],
 		"mods": {"drone_mult": 2.0, "attack_mult": 0.6}, "desc": "Drone damage x2.\nBUT Attack deals x0.6."},
 
-	# ------------------------------------------------ Psi (Psion) มุม 126
-	"psi_start": {"type": "start", "arm": "psi", "job": "Psion", "name": "Psion", "at": Vector2(126, 0.40),
+	# ------------------------------------------------ Psi (Psion) มุม 90
+	"psi_start": {"type": "start", "arm": "psi", "job": "Psion", "name": "Psion", "at": Vector2(90, 0.40),
 		"links": ["psi_in", "psi_l", "psi_r"]},
-	"psi_in": {"type": "small", "arm": "psi", "at": Vector2(126, 0.22), "links": ["hub"], "stats": {"mag": 2}},
-	"psi_l": {"type": "small", "arm": "psi", "at": Vector2(115, 0.55), "links": ["deep_focus"], "stats": {"hp": 5}},
-	"psi_r": {"type": "small", "arm": "psi", "at": Vector2(137, 0.55), "links": ["plasma_feed"], "stats": {"mag": 2}},
-	"deep_focus": {"type": "notable", "arm": "psi", "name": "Deep Focus", "at": Vector2(111, 0.71), "links": ["psi_out"],
+	"psi_in": {"type": "small", "arm": "psi", "at": Vector2(90, 0.22), "links": ["hub"], "stats": {"mag": 2}},
+	"psi_l": {"type": "small", "arm": "psi", "at": Vector2(79, 0.55), "links": ["deep_focus"], "stats": {"hp": 5}},
+	"psi_r": {"type": "small", "arm": "psi", "at": Vector2(101, 0.55), "links": ["plasma_feed"], "stats": {"mag": 2}},
+	"deep_focus": {"type": "notable", "arm": "psi", "name": "Deep Focus", "at": Vector2(75, 0.71), "links": ["psi_out"],
 		"mods": {"start_focus": 1}, "desc": "Start each battle with +1 Focus."},
-	"plasma_feed": {"type": "notable", "arm": "psi", "name": "Plasma Feed", "at": Vector2(141, 0.71), "links": ["psi_out"],
+	"plasma_feed": {"type": "notable", "arm": "psi", "name": "Plasma Feed", "at": Vector2(105, 0.71), "links": ["psi_out"],
 		"mods": {"burn_turns": 1}, "desc": "Your burns last 1 more turn."},
-	"psi_out": {"type": "small", "arm": "psi", "at": Vector2(126, 0.79), "links": ["psi_shield"], "stats": {"mag": 2}},
-	"psi_shield": {"type": "notable", "arm": "psi", "name": "Psi Shield", "at": Vector2(126, 0.91), "links": ["glass_mind"],
+	"psi_out": {"type": "small", "arm": "psi", "at": Vector2(90, 0.79), "links": ["psi_shield"], "stats": {"mag": 2}},
+	"psi_shield": {"type": "notable", "arm": "psi", "name": "Psi Shield", "at": Vector2(90, 0.91), "links": ["glass_mind"],
 		"mods": {"check_bonus.block_tec": 15}, "desc": "Block against tech attacks: +15% chance."},
-	"glass_mind": {"type": "keystone", "arm": "psi", "name": "Glass Mind", "at": Vector2(126, 1.03), "links": [],
+	"glass_mind": {"type": "keystone", "arm": "psi", "name": "Glass Mind", "at": Vector2(90, 1.03), "links": [],
 		"mods": {"stat_pct.mag": 30, "stat_pct.hp": -25}, "desc": "TEC +30%.\nBUT max HP -25%."},
 
-	# ------------------------------------------------ Shadow (Infiltrator) มุม 198
-	"shadow_start": {"type": "start", "arm": "shadow", "job": "Infiltrator", "name": "Infiltrator", "at": Vector2(198, 0.40),
+	# ------------------------------------------------ Shadow (Infiltrator) มุม 150
+	"shadow_start": {"type": "start", "arm": "shadow", "job": "Infiltrator", "name": "Infiltrator", "at": Vector2(150, 0.40),
 		"links": ["shadow_in", "shadow_l", "shadow_r"]},
-	"shadow_in": {"type": "small", "arm": "shadow", "at": Vector2(198, 0.22), "links": ["hub"], "stats": {"spd": 2}},
-	"shadow_l": {"type": "small", "arm": "shadow", "at": Vector2(187, 0.55), "links": ["light_step"], "stats": {"atk": 2}},
-	"shadow_r": {"type": "small", "arm": "shadow", "at": Vector2(209, 0.55), "links": ["pickpocket"], "stats": {"lck": 3}},
-	"light_step": {"type": "notable", "arm": "shadow", "name": "Light Step", "at": Vector2(183, 0.71), "links": ["shadow_out"],
+	"shadow_in": {"type": "small", "arm": "shadow", "at": Vector2(150, 0.22), "links": ["hub"], "stats": {"spd": 2}},
+	"shadow_l": {"type": "small", "arm": "shadow", "at": Vector2(139, 0.55), "links": ["light_step"], "stats": {"atk": 2}},
+	"shadow_r": {"type": "small", "arm": "shadow", "at": Vector2(161, 0.55), "links": ["pickpocket"], "stats": {"lck": 3}},
+	"light_step": {"type": "notable", "arm": "shadow", "name": "Light Step", "at": Vector2(135, 0.71), "links": ["shadow_out"],
 		"mods": {"dodge_penalty": 0}, "desc": "Dodge loses its -20% penalty."},
-	"pickpocket": {"type": "notable", "arm": "shadow", "name": "Pickpocket", "at": Vector2(213, 0.71), "links": ["shadow_out"],
+	"pickpocket": {"type": "notable", "arm": "shadow", "name": "Pickpocket", "at": Vector2(165, 0.71), "links": ["shadow_out"],
 		"mods": {"gold_bonus": 0.2}, "desc": "+20% credits from board tiles and monsters."},
-	"shadow_out": {"type": "small", "arm": "shadow", "at": Vector2(198, 0.79), "links": ["second_chance"], "stats": {"spd": 2}},
-	"second_chance": {"type": "notable", "arm": "shadow", "name": "Second Chance", "at": Vector2(198, 0.91), "links": ["all_or_nothing"],
+	"shadow_out": {"type": "small", "arm": "shadow", "at": Vector2(150, 0.79), "links": ["second_chance"], "stats": {"spd": 2}},
+	"second_chance": {"type": "notable", "arm": "shadow", "name": "Second Chance", "at": Vector2(150, 0.91), "links": ["all_or_nothing"],
 		"mods": {"reroll_first_fail": 1}, "desc": "Once per battle, your first failed slot is re-rolled."},
-	"all_or_nothing": {"type": "keystone", "arm": "shadow", "name": "All or Nothing", "at": Vector2(198, 1.03), "links": [],
+	"all_or_nothing": {"type": "keystone", "arm": "shadow", "name": "All or Nothing", "at": Vector2(150, 1.03), "links": [],
 		"mods": {"perfect_mult": 2.0, "imperfect_mult": 0.7}, "desc": "Perfect hits deal x2.\nBUT non-Perfect hits deal x0.7."},
 
+	# ------------------------------------------------ Arsenal (Onyx) มุม 210
+	"arsenal_start": {"type": "start", "arm": "arsenal", "job": "Onyx", "name": "Onyx", "at": Vector2(210, 0.40),
+		"links": ["arsenal_in", "arsenal_l", "arsenal_r"]},
+	"arsenal_in": {"type": "small", "arm": "arsenal", "at": Vector2(210, 0.22), "links": ["hub"], "stats": {"spd": 2}},
+	"arsenal_l": {"type": "small", "arm": "arsenal", "at": Vector2(199, 0.55), "links": ["target_lock"], "stats": {"spd": 2}},
+	"arsenal_r": {"type": "small", "arm": "arsenal", "at": Vector2(221, 0.55), "links": ["field_kit"], "stats": {"hp": 5}},
+	"target_lock": {"type": "notable", "arm": "arsenal", "name": "Target Lock", "at": Vector2(195, 0.71), "links": ["arsenal_out"],
+		"mods": {"first_slot_bonus.overload_shot": 20}, "desc": "Overload Shot: the first slot gets +20% chance."},
+	"field_kit": {"type": "notable", "arm": "arsenal", "name": "Field Kit", "at": Vector2(225, 0.71), "links": ["arsenal_out"],
+		"mods": {"start_barrier": 6, "regen": 1}, "desc": "Start each battle with a 6 Barrier.\nHeal 1 HP at the start of each of your turns."},
+	"arsenal_out": {"type": "small", "arm": "arsenal", "at": Vector2(210, 0.79), "links": ["unstable_core"], "stats": {"atk": 2}},
+	"unstable_core": {"type": "notable", "arm": "arsenal", "name": "Unstable Core", "at": Vector2(210, 0.91), "links": ["dead_zone"],
+		"mods": {"crit_mult.overload_shot": 2.0}, "desc": "Overload Shot critical hits: x1.5 -> x2."},
+	"dead_zone": {"type": "keystone", "arm": "arsenal", "name": "Dead Zone", "at": Vector2(210, 1.03), "links": [],
+		"mods": {"attack_mult": 1.35, "no_dodge": true}, "desc": "Attack deals x1.35.\nBUT you can't Dodge."},
+
 	# ------------------------------------------------ สะพาน (ระหว่างแฉกที่ติดกัน)
-	"point_blank": {"type": "bridge", "arm": "bridge", "name": "Point Blank", "at": Vector2(-54, 0.52), "links": ["assault_r", "precision_l"],
+	"point_blank": {"type": "bridge", "arm": "bridge", "name": "Point Blank", "at": Vector2(-60, 0.52), "links": ["assault_r", "precision_l"],
 		"mods": {"counter_mult": 1.0}, "desc": "Counter strikes back with ATK x1.0 (was x0.8)."},
-	"smart_rounds": {"type": "bridge", "arm": "bridge", "name": "Smart Rounds", "at": Vector2(18, 0.52), "links": ["precision_r", "machine_l"],
+	"smart_rounds": {"type": "bridge", "arm": "bridge", "name": "Smart Rounds", "at": Vector2(0, 0.52), "links": ["precision_r", "machine_l"],
 		"mods": {"attack_uses_avg_tec": true}, "desc": "Attack uses (ATK + TEC) / 2 if that is higher."},
-	"neural_link": {"type": "bridge", "arm": "bridge", "name": "Neural Link", "at": Vector2(90, 0.52), "links": ["machine_r", "psi_l"],
+	"neural_link": {"type": "bridge", "arm": "bridge", "name": "Neural Link", "at": Vector2(60, 0.52), "links": ["machine_r", "psi_l"],
 		"mods": {"drone_check_bonus": 5}, "desc": "While your drone is active: +5% on all TEC checks."},
-	"toxic_mind": {"type": "bridge", "arm": "bridge", "name": "Toxic Mind", "at": Vector2(162, 0.52), "links": ["psi_r", "shadow_l"],
+	"toxic_mind": {"type": "bridge", "arm": "bridge", "name": "Toxic Mind", "at": Vector2(120, 0.52), "links": ["psi_r", "shadow_l"],
 		"mods": {"poison_bonus": 1}, "desc": "Your poison and burns deal +1 damage per turn."},
-	"ambush": {"type": "bridge", "arm": "bridge", "name": "Ambush", "at": Vector2(234, 0.52), "links": ["shadow_r", "assault_l"],
+	"ambush": {"type": "bridge", "arm": "bridge", "name": "Ambush", "at": Vector2(180, 0.52), "links": ["shadow_r", "arsenal_l"],
 		"mods": {"first_turn_attack_slots": 1}, "desc": "First turn of a battle: Attack gets +1 slot."},
+	"dig_in": {"type": "bridge", "arm": "bridge", "name": "Dig In", "at": Vector2(240, 0.52), "links": ["arsenal_r", "assault_l"],
+		"mods": {"guard_heal_pct": 5, "check_bonus.block": 5}, "desc": "Guard also heals 5% of max HP.\nBlock: +5% chance on every slot."},
 }
 
 static var _adj := {}
@@ -291,7 +311,7 @@ static func validate() -> Array[String]:
 				errors.append("%s: unknown stat %s" % [k, s])
 		if n.type in ["notable", "keystone", "bridge"] and (not n.has("name") or not n.has("desc")):
 			errors.append("%s: notable/keystone/bridge needs name + desc" % k)
-	var want := {"start": 5, "small": 20, "notable": 15, "keystone": 5, "bridge": 5, "hub": 1}
+	var want := {"start": 6, "small": 24, "notable": 18, "keystone": 6, "bridge": 6, "hub": 1}
 	for t in want:
 		if types.get(t, 0) != want[t]:
 			errors.append("expected %d %s nodes, found %d" % [want[t], t, types.get(t, 0)])

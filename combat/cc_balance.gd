@@ -56,6 +56,7 @@ const ACTIONS := {
 	"twin_stab": {"name": "Twin Shiv", "slots": 2, "check": "spd", "power": "atk", "mult": 1.45, "kind": "phys", "perfect": ["double", "steal"], "cost": 1},
 	"charged_shot": {"name": "Charged Shot", "slots": 4, "check": "atk", "power": "atk", "mult": 1.9, "kind": "phys", "perfect": ["pierce"], "cost": 1},
 	"deploy_drone": {"name": "Deploy Drone", "slots": 2, "check": "mag", "power": "", "mult": 0.0, "kind": "drone", "perfect": ["long_drone"], "cost": 1},
+	"overload_shot": {"name": "Overload Shot", "slots": 3, "check": "spd", "power": "atk", "mult": 1.55, "kind": "phys", "perfect": ["stun"], "cost": 1},
 	# ---- ท่าติดอาวุธ Unique (ไม่ต้องใช้ช่อง gem — ถืออาวุธก็ได้ท่าเลย ดู ITEMS "grants")
 	## drain = ฟื้น HP ตามสัดส่วนดาเมจที่ทำได้ · hp_cost = จ่าย HP (สัดส่วน Max HP) ตอนใช้ ไม่ทำให้ตาย (เหลืออย่างน้อย 1)
 	"blood_siphon": {"name": "Blood Siphon", "slots": 3, "check": "atk", "power": "atk", "mult": 1.35, "kind": "phys", "perfect": ["crit"], "cost": 0, "drain": 0.5},
@@ -89,7 +90,7 @@ const DRONE_DAMAGE_PER_MAG := 0.6 ## ดาเมจโดรนต่อตา 
 ## สกิลอาชีพ (อาชีพบนบอร์ด) = Skill Gem เริ่มต้นของอาชีพนั้น
 const JOB_SKILL := {
 	"Vanguard": "heavy_blow", "Marksman": "charged_shot", "Engineer": "deploy_drone",
-	"Psion": "fireball", "Infiltrator": "twin_stab",
+	"Psion": "fireball", "Infiltrator": "twin_stab", "Onyx": "overload_shot",
 }
 
 # ---------------------------------------------------------------- อาวุธ → ท่า Attack (แบบ PoE2: อาวุธเป็นตัวกำหนดการตีพื้นฐาน)
@@ -116,6 +117,7 @@ const GEMS := {
 	"deploy_drone": {"price": 180, "desc": "Deploy Drone: 2 slots, TEC. Drone hits every turn, can't be defended. Costs 1 Focus."},
 	"fireball": {"price": 180, "desc": "Mind Spike: 3 slots, TEC x1.9. Perfect ignores resist + burns. Costs 1 Focus."},
 	"twin_stab": {"price": 160, "requires": ["melee"], "desc": "Twin Shiv: 2 slots, SPD check, ATK x1.45. Perfect hits twice + steals credits. Costs 1 Focus."},
+	"overload_shot": {"price": 160, "requires": ["bow"], "desc": "Overload Shot: 3 slots, SPD check, ATK x1.55. Perfect stuns. Costs 1 Focus."},
 }
 
 
