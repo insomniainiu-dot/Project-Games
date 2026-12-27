@@ -174,6 +174,9 @@ func _new_job_skills() -> void:
 	eq(CCBattle.damage_for(a, t, "charged_shot", 3), maxi(1, floori(10 * cm * 3 / 4.0 - 20 * CCBalance.PHYS_REDUCE_PER_DEF)), "Charged Shot 3/4 is reduced by ARM")
 	eq(CCBattle.skills_for({"job": "Marksman"}), ["attack", "spell", "charged_shot"], "Marksman skills")
 	eq(CCBattle.skills_for({"job": "Engineer"}), ["attack", "spell", "deploy_drone"], "Engineer skills")
+	eq(CCBattle.skills_for({"job": "Onyx"}), ["attack", "spell", "overload_shot"], "Onyx skills")
+	var ox := act(battle("Onyx", st(100, 10, 5, 3, 100), st(400, 1, 0, 1, 1), {"guard": 1}), {"type": "skill", "skill": "overload_shot", "focus": 1})
+	check(ox.log.any(func(ev: Dictionary) -> bool: return ev.t == "check" and ev.skill == "overload_shot"), "Overload Shot resolves in battle")
 
 	# Deploy Drone: ศัตรูป้องกันไม่ได้, ไม่ตีตรง ๆ, Perfect = 5 ตา
 	# มอนสเตอร์แค่ Guard → apply_action เดินต่อจนถึงต้นตาถัดไปของฮีโร่ = โดรนยิงนัดแรกไปแล้วใน state ที่ได้
@@ -348,7 +351,7 @@ func _ai() -> void:
 
 func _jobs() -> void:
 	section("jobs (T-058)")
-	eq(GameData.JOBS.keys(), ["Vanguard", "Marksman", "Engineer", "Psion", "Infiltrator"], "5 sci-fi jobs")
+	eq(GameData.JOBS.keys(), ["Vanguard", "Marksman", "Engineer", "Psion", "Infiltrator", "Onyx"], "6 sci-fi jobs")
 	var ok := true
 	for j in GameData.JOBS:
 		var d: Dictionary = GameData.JOBS[j]

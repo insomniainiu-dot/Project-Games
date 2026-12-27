@@ -114,7 +114,7 @@
 | ระบบ | กลไกเป้าหมาย | สถานะ |
 |---|---|---|
 | เลเวล/EXP | ชนะการต่อสู้ได้ EXP, เลเวลอัปเพิ่มค่าพลังตามอาชีพ | ✅ |
-| อาชีพหลัก 5 | Vanguard / Marksman / Engineer / Psion / Infiltrator | ✅ (ดู `class_passive_design.md`) |
+| อาชีพหลัก 6 | Vanguard / Marksman / Engineer / Psion / Infiltrator / Onyx | ✅ (ดู `class_passive_design.md`) |
 | อาชีพขั้นสูง 10 | ปลดด้วย Job Level | 🟡 |
 | เปลี่ยนอาชีพ | ที่ Mothership, เลเวลตัวละครคงเดิม, Job Level แยกต่ออาชีพ | 🟡 |
 | ความสามารถบนกระดานต่ออาชีพ | อาชีพละ 1 อย่าง (เช่น Infiltrator ขโมยของจากผู้เล่นที่เดินผ่าน) | 🟡 |

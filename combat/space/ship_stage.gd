@@ -383,6 +383,12 @@ func captain(job: String, part: String) -> void:
 			fx.burst("hole", units[FOE].position + Vector3(0, 0, 0.6), 130, 0.9, BattleFx.MIND)
 			await _wait(0.55)
 			await stunned()
+		"Onyx":
+			fx.burst("ring", spot(FOE), 110, 0.4, BattleFx.PSI)
+			await _wait(0.2)
+			fx.tracer(spot(HERO, "guns"), spot(FOE), 6.0, 0.35, BattleFx.PSI)
+			fx.burst("spark", spot(FOE), 90, 0.45, BattleFx.PSI)
+			_shake = 1.1
 		_:
 			await fx.fly("orb", spot(HERO), spot(FOE), 16, 0.5, BattleFx.GOLD, 0.8)
 			fx.burst("smoke", spot(FOE), 60, 0.6, BattleFx.DUST)

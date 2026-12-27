@@ -1,6 +1,6 @@
 class_name ClassWalker3D
 extends MeshInstance3D
-## ตัวละคร 5 อาชีพชุด v5 เดินได้ 8 ทิศ (ชุดเดียวกับในฉากต่อสู้) ใช้ในห้องที่เดินเองได้
+## ตัวละคร 6 อาชีพ (5 อาชีพชุด v5 + Onyx ที่เฟรมละเอียดสองเท่า) เดินได้ 8 ทิศ (ชุดเดียวกับในฉากต่อสู้) ใช้ในห้องที่เดินเองได้
 ## ชีต characters/walk/<job>.png ส่งออกจาก art/pixellab_src/class_poses_v5/<job>_8dir.pxo
 ##   var c := ClassWalker3D.make("Psion", mood.sun);  c.face(Vector2(1, 0));  c.move("walk", true)
 
@@ -28,7 +28,6 @@ static func make(job: String, rim: Color) -> ClassWalker3D:
 	w._mat.set_shader_parameter("rim_color", rim)
 	w._mat.set_shader_parameter("rim", 0.7)
 	w._mat.set_shader_parameter("grid", Vector2(GRID))
-	w._mat.set_shader_parameter("frame_px", FRAME)
 	w.material_override = w._mat
 	w.set_job(job)
 	w._t = randf() * 2.0
@@ -44,7 +43,9 @@ func resize(k: float) -> void:
 
 
 func set_job(job: String) -> void:
-	_mat.set_shader_parameter("tex", load("res://characters/walk/%s.png" % job.to_lower()))
+	var tex: Texture2D = load("res://characters/walk/%s.png" % job.to_lower())
+	_mat.set_shader_parameter("tex", tex)
+	_mat.set_shader_parameter("frame_px", tex.get_size() / Vector2(GRID)) # ชีตละเอียดกว่าได้ ขนาดในฉากเท่าเดิม
 
 
 ## x = ขวา, y = เข้าหากล้อง

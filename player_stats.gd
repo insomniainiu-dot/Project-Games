@@ -503,7 +503,8 @@ func from_dict(d: Dictionary) -> void:
 	trees = {}
 	var tr: Dictionary = d.get("trees", {})
 	for j in tr:
-		trees[j] = Array(tr[j])
+		# ต้นที่ขาดเพราะผังเปลี่ยน (เช่นเดินข้ามสะพาน Ambush ไป Assault ก่อนมีแฉก Onyx) = คืนแต้มให้ลงใหม่
+		trees[j] = Array(tr[j]) if PassiveTree.is_connected_tree(Array(tr[j]), j) else []
 	stage = d.get("stage", GameData.START_STAGE) # เซฟก่อน v4 ไม่มี = ด่านทะเลทราย
 	if not GameData.STAGES.has(stage):
 		stage = GameData.START_STAGE
