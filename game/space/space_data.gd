@@ -59,6 +59,7 @@ const CAPTAIN := {
 	"Engineer": {"name": "Emergency Refit", "desc": "Repairs 40% of the hull and fills the shield."},
 	"Psion": {"name": "Mind Static", "desc": "Overloads their systems, the crew loses its next turn, and your Energy fills up."},
 	"Infiltrator": {"name": "Boarding Party", "desc": "Breaks a random part, does some hull damage and steals Gold."},
+	"Onyx": {"name": "Blackout Shot", "desc": "Shorts out their shield, then hits the hull.\nYou recover 2 Energy."},
 }
 
 const MODULES := {

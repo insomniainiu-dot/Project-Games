@@ -355,6 +355,13 @@ static func _captain(s: Dictionary, rng: RandomNumberGenerator, target: String) 
 			h.energy = h.max_energy
 			s.log.append({"t": "static"})
 			_hit(s, FOE, "beam", h.power.beam * 2.2, "hull", true)
+		"Onyx":
+			var foe: Dictionary = s.units[FOE]
+			if foe.shield > 0:
+				s.log.append({"t": "shield_hit", "unit": FOE, "amount": foe.shield, "shield": 0})
+				foe.shield = 0
+			h.energy = mini(h.max_energy, h.energy + 2)
+			_hit(s, FOE, "cannon", gun * 1.9, "hull", false, true)
 		_:
 			var gold := 15 + 10 * int(enemy(s).zone)
 			s.stolen += gold

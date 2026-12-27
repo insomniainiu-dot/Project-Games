@@ -1,6 +1,6 @@
 class_name BattleActor
 extends MeshInstance3D
-## นักสู้ 1 ตัวในฉากต่อสู้ (ฮีโร่ 5 อาชีพ หรือมอนสเตอร์) เป็นภาพพิกเซลยืนในโลก 3D
+## นักสู้ 1 ตัวในฉากต่อสู้ (ฮีโร่ 6 อาชีพ หรือมอนสเตอร์) เป็นภาพพิกเซลยืนในโลก 3D
 ##   var h := BattleActor.hero("Psion", rim);  h.play("attack");  await h.until(8)
 ## ฮีโร่: ชีต characters/battle/<job>.png (แก้ท่าใน Pixelorama ได้ที่ art/pixellab_src/class_poses_battle/)
 ## มอนสเตอร์: ชีต monsters/battle/<id>.png (แก้ท่าได้ที่ art/pixellab_src/monster_poses_battle/ หรือวาดใหม่ด้วย gen_monster_battle.gd)
@@ -8,6 +8,7 @@ extends MeshInstance3D
 
 const PX := ShipKit.PX # ขนาดพิกเซลเท่ากันทั้งฮีโร่และมอนสเตอร์
 const COLS := 12
+const HERO_FRAME := 96.0 # ความกว้างเฟรมปกติของฮีโร่ ชีตที่เฟรมใหญ่กว่านี้ (Onyx 192) = ละเอียดกว่า แต่ตัวสูงเท่ากัน
 ## ท่าของฮีโร่: [เฟรมแรก, จำนวน, เฟรม/วินาที, วนไหม]
 const HERO_ANIMS := {
 	"stance": [0, 8, 7.0, true], "run": [8, 12, 20.0, true], "attack": [20, 14, 17.0, false], "skill": [34, 14, 15.0, false],
@@ -63,7 +64,10 @@ static func hero(job: String, rim: Color) -> BattleActor:
 	a.ahead = -1.0
 	a._anims = HERO_ANIMS
 	a.height = 1.28
-	a._setup(load("res://characters/battle/%s.png" % job.to_lower()), Vector2(COLS, 12), 16.0, rim)
+	var tex: Texture2D = load("res://characters/battle/%s.png" % job.to_lower())
+	var fine := tex.get_width() / (COLS * HERO_FRAME)
+	a._px = PX / fine
+	a._setup(tex, Vector2(COLS, 12), 16.0 * fine, rim)
 	return a
 
 
