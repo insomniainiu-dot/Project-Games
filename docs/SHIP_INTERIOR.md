@@ -50,6 +50,8 @@
 
 ## 3. ฉากในยาน (`scenes/levels/derelict_corridor.tscn`)
 
+> ซากยานบนแผนที่อวกาศไม่ใช้ฉากนี้แล้ว ใช้ `world/wreck_hall.gd` + `game/space/wreck_visit.gd` (ภาพจาก `scripts/tools/gen_wreck_art.gd`) · ฉากนี้เหลือใช้กับช่อง `derelict` ซึ่งยังไม่ได้วางบนกระดาน
+
 ฉาก HD-2D ที่เดินได้อิสระ 8 ทิศ ใช้ได้ 2 โหมด:
 
 | โหมด | ใช้ตอนไหน | สิ่งที่ทำได้ |
