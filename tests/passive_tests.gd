@@ -45,7 +45,7 @@ func _data() -> void:
 	for e in errors:
 		print("    ", e)
 	check(errors.is_empty(), "PassiveTree.validate() finds no problems")
-	eq(PassiveTree.NODES.size(), 51, "51 nodes")
+	eq(PassiveTree.NODES.size(), 61, "61 nodes")
 	for job in GameData.JOBS:
 		check(PassiveTree.start_of(job) != "", "%s has a start node" % job)
 	check(PassiveTree.neighbors("assault_in").has("hub") and PassiveTree.neighbors("hub").has("assault_in"), "links work both ways")
@@ -74,8 +74,8 @@ func _data() -> void:
 
 ## AI สู้จบได้ด้วยบิลด์เต็ม (เส้นทางแนะนำ + Keystone ของแฉกตัวเอง + สะพาน) ไม่มี action ผิดกติกา
 func _ai_builds() -> void:
-	var keystone := {"Vanguard": ["juggernaut"], "Marksman": ["one_shot"], "Engineer": ["full_automation"], "Psion": ["glass_mind"], "Infiltrator": ["all_or_nothing"]}
-	var bridges := {"Vanguard": ["point_blank"], "Marksman": ["smart_rounds"], "Engineer": ["neural_link"], "Psion": ["toxic_mind"], "Infiltrator": ["ambush"]}
+	var keystone := {"Vanguard": ["juggernaut"], "Marksman": ["one_shot"], "Engineer": ["full_automation"], "Psion": ["glass_mind"], "Infiltrator": ["all_or_nothing"], "Onyx": ["dead_zone"]}
+	var bridges := {"Vanguard": ["point_blank"], "Marksman": ["smart_rounds"], "Engineer": ["neural_link"], "Psion": ["toxic_mind"], "Infiltrator": ["ambush"], "Onyx": ["dig_in"]}
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 9
 	var ok := true
@@ -167,6 +167,19 @@ func _player() -> void:
 	check(not p.allocate("psi_l"), "Vanguard can't reach Psion's arm directly")
 	p.change_job("Psion")
 	eq(p.allocated(), mine, "switching back restores the old tree")
+
+	section("saved trees after the sixth arm")
+	var old := lv(6)
+	old.change_job("Infiltrator")
+	check(old.set_tree(["shadow_r", "pickpocket"]), "setup: a tree on one arm")
+	var saved := old.to_dict()
+	var back := PlayerStats.new()
+	back.from_dict(saved)
+	eq(back.allocated(), ["shadow_r", "pickpocket"], "a connected tree survives loading")
+	saved.trees["Infiltrator"] = ["shadow_r", "ambush", "assault_l"] # ผังเก่า: Ambush เคยติดกับ Assault
+	back.from_dict(saved)
+	eq(back.allocated(), [], "a tree cut by the new layout is refunded")
+	eq(back.unspent_points(), back.passive_points(), "every point comes back")
 
 	section("set_tree / reset")
 	var q := lv(4)
