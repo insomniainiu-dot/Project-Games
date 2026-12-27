@@ -4,7 +4,11 @@ class_name SaveGame
 ## เซฟอัตโนมัติตอนจบวัน (TurnManager) · เปิดเกมถ้ามีเซฟจะถาม Continue / New Game (main.gd)
 
 const PATH := "user://save.json"
-const VERSION := 2 ## v2: ฝ่าย / อีเวนต์ (karma, renown, scrip, fatigue, ...) — โหลด v1 ได้ (ใช้ค่าเริ่มต้น)
+const VERSION := 3 ## v2: ฝ่าย / อีเวนต์ (karma, renown, scrip, fatigue, ...) — โหลด v1 ได้ (ใช้ค่าเริ่มต้น)
+                   ## v3: กระดาน 90 ช่องในยาน — เซฟเก่าย้ายพิกัดเมือง + ผู้เล่นกลับโรงจอด (_migrate_board)
+
+## พิกัดเมืองกระดานเก่า (30 ช่อง) -> ใหม่ (90 ช่อง)
+const OLD_TOWNS := {Vector2i(-2, 2): Vector2i(-1, 5), Vector2i(8, 2): Vector2i(18, 5)}
 const MIN_VERSION := 1
 
 
@@ -32,7 +36,22 @@ static func apply(state: GameState, data: Dictionary) -> bool:
 		ItemDB.restore(id, items[id])
 	state.day = int(data.get("day", 1))
 	state.player.from_dict(data.player)
+	if v < 3:
+		_migrate_board(state.player)
 	return true
+
+
+## เซฟก่อน v3 ใช้กระดาน 30 ช่อง: ย้ายเมืองที่ยึดไว้ไปพิกัดใหม่ ผู้เล่นกลับโรงจอด ล้างเส้นทางถอย
+static func _migrate_board(p: PlayerStats) -> void:
+	var towns: Array[Vector2i] = []
+	for t in p.towns:
+		var nt: Vector2i = OLD_TOWNS.get(t, t)
+		if GameData.TOWNS.has(nt) and not towns.has(nt):
+			towns.append(nt)
+	p.towns = towns
+	p.tile = Board.CASTLE_TILE
+	p.came_from = Board.NO_TILE
+	p.trail.clear()
 
 
 static func save(state: GameState, path := PATH) -> bool:

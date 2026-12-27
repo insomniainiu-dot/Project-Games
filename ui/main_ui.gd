@@ -104,6 +104,11 @@ func append_steps_text(text: String) -> void:
 	_steps_label.text += text
 
 
+## ปุ่มกระดานกดได้อยู่ไหม (= รอผู้เล่นทอย ไม่ได้อยู่กลางเทิร์น/กล่องข้อความ)
+func controls_enabled() -> bool:
+	return not _roll_button.disabled
+
+
 func set_controls_enabled(enabled: bool) -> void:
 	_roll_button.disabled = not enabled
 	_bag_button.disabled = not enabled

@@ -308,24 +308,25 @@ const TILE_TYPES := {
 	"gold": {"color": Color(1.3, 1.2, 0.55), "name": "Gold"},
 	"trap": {"color": Color(1.3, 0.6, 0.6), "name": "Trap"},
 	"event": {"color": Color(1.05, 0.65, 1.35), "name": "Event"}, # อีเวนต์ (EventData / EventRunner)
+	"derelict": {"color": Color(0.35, 0.7, 0.7), "name": "Derelict"}, # ยานร้าง: เข้าไปสำรวจฉาก HD-2D (DerelictVisit)
 	"empty": {"color": Color(0.95, 0.95, 0.95), "name": "Empty"},
 }
 
 # เมืองที่ถูกมอนสเตอร์ยึด: ชนะผู้คุมแล้วเมืองเป็นของเรา ได้ภาษีทุกวัน
 # faction = ร้านฝ่ายในเมือง (FactionShop) · สวมของที่มีตราฝ่ายตรงข้าม = เข้าเมืองไม่ได้
 const TOWNS := {
-	Vector2i(-2, 2): {"name": "Willowmere", "guard": "Goblin Chief", "tax": 20, "faction": "concord"},
-	Vector2i(8, 2): {"name": "Ashford", "guard": "Bone Lord", "tax": 25, "faction": "syndicate"},
+	Vector2i(-1, 5): {"name": "Willowmere", "guard": "Goblin Chief", "tax": 20, "faction": "concord"},
+	Vector2i(18, 5): {"name": "Ashford", "guard": "Bone Lord", "tax": 25, "faction": "syndicate"},
 }
 
 # ช่องพิเศษ (ช่องที่ไม่อยู่ในนี้จะสุ่มตามรูปแบบใน main.gd)
 const SPECIAL_TILES := {
-	Vector2i(3, -2): "castle",
-	Vector2i(-2, 2): "town",
-	Vector2i(8, 2): "town",
-	Vector2i(3, 5): "shop",
-	Vector2i(0, 0): "smithy", # หน้าบ้านร้านอาวุธ (บ้านซ้ายของปราสาท)
-	Vector2i(3, -1): "empty", # หน้าปราสาท ปลอดภัย
+	Vector2i(9, -2): "castle", # โรงจอด Mothership
+	Vector2i(-1, 5): "town",
+	Vector2i(18, 5): "town",
+	Vector2i(9, 10): "shop", # กลางวงรอบล่าง
+	Vector2i(4, 0): "smithy", # หน้าโมดูล ARMORY (ซ้ายของโรงจอด)
+	Vector2i(9, -1): "empty", # หน้าโรงจอด ปลอดภัย
 }
 
 # รูปแบบช่องทั่วไป วนตามลำดับ

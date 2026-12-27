@@ -7,6 +7,8 @@ extends Node3D
 ##   ui/     main_ui.gd (ปุ่ม/ลูกเต๋า/HUD/กล่องข้อความ)
 
 var state := GameState.new()
+var _ui: MainUI
+var _events: TileEvents
 
 
 func _ready() -> void:
@@ -52,8 +54,22 @@ func _ready() -> void:
 	add_child(turns)
 	turns.setup(state, walker, events, witch, ui)
 
+	_ui = ui
+	_events = events
 	state.notify()
 	await _offer_continue(ui, events, witch)
+
+
+## DEBUG: F9 = เข้า Mothership (ฉากยานของช่องปราสาท) ทันที ใช้ได้ตอนรอทอยเท่านั้น
+func _unhandled_input(event: InputEvent) -> void:
+	if event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_F9:
+		if _ui == null or not _ui.controls_enabled():
+			return
+		get_viewport().set_input_as_handled()
+		_ui.set_controls_enabled(false)
+		await _events.visit_mothership(state.player)
+		_ui.set_controls_enabled(true)
+		state.notify()
 
 
 ## มีเซฟอยู่: ถาม Continue / New Game (New Game ลบเซฟเดิมตอนจบวันแรกเอง เพราะเซฟทับ)

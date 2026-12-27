@@ -14,6 +14,19 @@ static func mat(texture_name: String, tint := Color.WHITE) -> StandardMaterial3D
 	return m
 
 
+## วัสดุโลหะในยาน จากเท็กซ์เจอร์ res://art/placeholder/<ชื่อ>.png (metal_plate, floor_grate, pipe, hazard_stripe)
+static func ship_mat(texture_name: String, tint := Color.WHITE, metallic := 0.45) -> StandardMaterial3D:
+	var m := StandardMaterial3D.new()
+	m.albedo_texture = load("res://art/placeholder/%s.png" % texture_name)
+	m.albedo_color = tint
+	m.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST_WITH_MIPMAPS
+	m.uv1_triplanar = true
+	m.uv1_world_triplanar = true # ลายต่อกันข้ามกล่อง 1 แผ่นต่อ 1 เมตร
+	m.metallic = metallic
+	m.roughness = 0.55
+	return m
+
+
 ## วัสดุเรืองแสง (energy > 1 จะฟุ้งผ่าน Glow)
 static func glow_mat(color: Color, energy: float) -> StandardMaterial3D:
 	var m := StandardMaterial3D.new()
