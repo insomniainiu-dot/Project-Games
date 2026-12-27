@@ -6,7 +6,8 @@ extends Node
 ##   board/  board.gd (ผังกระดานของแต่ละด่าน), board_places.gd (สุ่มที่ร้าน/บอส), board_walker.gd (เดิน + เลือกทาง)
 ##   game/   game_state.gd, turn_manager.gd (ลำดับเทิร์น), tile_events.gd (เหตุการณ์บนช่อง), shops.gd
 ##   ui/     main_ui.gd (ปุ่ม/ลูกเต๋า/HUD/กล่องข้อความ)
-## ย้ายด่าน: ยืนที่จุดเริ่มของด่าน (ปราสาท / สะพานเดินเรือ) แล้วกดปุ่ม "Go to Stage ..."
+## ย้ายด่าน: ยืนที่จุดเริ่มของด่าน (ปราสาท / สะพานเดินเรือ) แล้วกดปุ่ม "Take off" (หรือขึ้นยานในโถงยานแม่)
+##   ขับยานในแผนที่อวกาศ (game/space/space_visit.gd) ไปลงดาวของด่านที่ต้องการ
 
 const FADE := 0.45
 
@@ -38,7 +39,7 @@ func _ready() -> void:
 		_dress_piece()
 		ui.set_passive_points(p.unspent_points())
 		var home := p.tile == Board.start_tile(p.stage)
-		ui.set_travel(GameData.STAGES[GameData.next_stage(p.stage)].title if home else ""))
+		ui.set_travel(home))
 
 	# ---- ระบบเกม
 	var shops := Shops.new()
@@ -48,6 +49,7 @@ func _ready() -> void:
 	add_child(_events)
 	_events.setup(state, _board, _piece, ui.dialogs, shops)
 	_events.passive_window = ui.passive_window
+	_events.fly = fly
 	_events.town_freed.connect(func(cell: Vector2i): _view.remove_guard(cell))
 	_events.tile_revealed.connect(func(cell: Vector2i, type: String): _view.reveal_tile(cell, type))
 	_events.tile_hidden.connect(func(cell: Vector2i): _view.hide_tile(cell))
@@ -59,7 +61,7 @@ func _ready() -> void:
 	_turns = TurnManager.new()
 	add_child(_turns)
 	_turns.setup(state, _walker, _events, _piece, ui)
-	ui.travel_requested.connect(func(): _turns.run_outside_turn(travel.bind(GameData.next_stage(state.player.stage))))
+	ui.travel_requested.connect(func(): _turns.run_outside_turn(fly))
 
 	_ui = ui
 	state.notify()
@@ -92,6 +94,15 @@ func _build_stage() -> void:
 ## ตัวหมากใส่ชุดตามอาชีพ
 func _dress_piece() -> void:
 	_piece.set_job(state.player.job)
+
+
+## ขึ้นยานออกอวกาศ แล้วลงจอดที่ด่านที่เลือก — ไม่กินวัน
+func fly() -> void:
+	var visit := SpaceVisit.new()
+	get_tree().root.add_child(visit)
+	var stage: String = await visit.run(state, _ui.dialogs)
+	await travel(stage)
+	SaveGame.save(state)
 
 
 ## ย้ายไปจุดเริ่มของอีกด่าน (จอมืดลง ขึ้นชื่อด่าน แล้วสว่างขึ้น) — ไม่กินวัน
@@ -132,7 +143,7 @@ func _build_curtain() -> void:
 
 
 # ================================================================ ปุ่ม debug / เซฟ
-## DEBUG (ใช้ได้ตอนรอทอยเท่านั้น): F7 = ย้ายด่านทันทีจากช่องไหนก็ได้ · F8 = เปลี่ยนโทนแสงของด่านนี้
+## DEBUG F10 = ออกแผนที่อวกาศจากช่องไหนก็ได้ · (ใช้ได้ตอนรอทอยเท่านั้น): F7 = ย้ายด่านทันทีจากช่องไหนก็ได้ · F8 = เปลี่ยนโทนแสงของด่านนี้
 ## F9 = เข้า Mothership (ฉากยานของช่องปราสาท)
 func _unhandled_input(event: InputEvent) -> void:
 	var k := event as InputEventKey
@@ -147,6 +158,8 @@ func _unhandled_input(event: InputEvent) -> void:
 			else:
 				DesertWorld.mood_name = _after(DesertKit.MOODS.keys(), DesertWorld.mood_name)
 			_turns.run_outside_turn(_rebuild_behind_curtain)
+		KEY_F10:
+			_turns.run_outside_turn(fly)
 		KEY_F9:
 			get_viewport().set_input_as_handled()
 			_turns.run_outside_turn(_events.visit_mothership.bind(state.player))
@@ -178,6 +191,9 @@ func _offer_continue(ui: MainUI) -> void:
 				await _rebuild_behind_curtain()
 			_piece.place(state.player.tile)
 			_events.refresh_town_guards()
+			if state.ship.flying: # เซฟไว้ตอนอยู่ในอวกาศ
+				state.notify()
+				await fly()
 		else:
 			await ui.dialogs.message("The save file couldn't be read. Starting a new game.")
 			await _shuffle_board()

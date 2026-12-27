@@ -24,7 +24,7 @@ static func to_dict(state: GameState) -> Dictionary:
 	for id in p.all_gear():
 		if ItemDB.is_instance(id):
 			instances[id] = ItemDB.record(id)
-	return {"version": VERSION, "day": state.day, "board_seed": state.board_seed, "player": p.to_dict(), "items": instances}
+	return {"version": VERSION, "day": state.day, "board_seed": state.board_seed, "player": p.to_dict(), "ship": state.ship.to_dict(), "items": instances}
 
 
 ## เขียนทับ state ด้วยข้อมูลเซฟ (แก้ในที่ ไม่สร้าง object ใหม่ — ระบบอื่นถือ reference ไว้อยู่)
@@ -38,6 +38,7 @@ static func apply(state: GameState, data: Dictionary) -> bool:
 	state.day = int(data.get("day", 1))
 	state.board_seed = int(data.get("board_seed", 0)) # เซฟก่อนมีการสุ่ม: ร้านและบอสอยู่ที่เดิม
 	state.player.from_dict(data.player)
+	state.ship.from_dict(data.get("ship", {})) # เซฟก่อนมีแผนที่อวกาศ: ได้ยานใหม่
 	if v < 3:
 		_migrate_board(state.player)
 	if not Board.layout(state.player.stage).has(state.player.tile): # ผังเปลี่ยนไปแล้ว: กลับจุดเริ่ม ไม่ให้ค้างนอกกระดาน
