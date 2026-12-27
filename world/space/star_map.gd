@@ -39,6 +39,8 @@ var _dist := DISTANCE
 var _burnt := false # ใช้บูสต์หมด ต้องรอเต็มครึ่งก่อน
 var _look_now := 0
 var fx: BattleFx
+var lanes: LaneView # เส้นทางของโหมดทอยเต๋า (null = ยังไม่เคยเปิด)
+var sailing := false # กำลังแล่นตามเส้นทาง
 
 
 # ================================================================ สร้าง
@@ -131,6 +133,13 @@ func _build_place(id: String) -> void:
 
 
 func _orbit(pos: Vector3, radius: float, color: Color) -> void:
+	var mi := ring(radius, color, roundf(radius * 9.0))
+	mi.position = pos
+	add_child(mi)
+
+
+## วงประบนระนาบแผนที่
+static func ring(radius: float, color: Color, dashes: float) -> MeshInstance3D:
 	var mi := MeshInstance3D.new()
 	var q := PlaneMesh.new()
 	q.size = Vector2.ONE * radius * 2.1
@@ -138,11 +147,10 @@ func _orbit(pos: Vector3, radius: float, color: Color) -> void:
 	var m := ShaderMaterial.new()
 	m.shader = DesertKit._shader(SpaceKit.ORBIT_SHADER)
 	m.set_shader_parameter("radius", radius)
-	m.set_shader_parameter("dashes", roundf(radius * 9.0))
+	m.set_shader_parameter("dashes", dashes)
 	m.set_shader_parameter("color", color)
 	mi.material_override = m
-	mi.position = pos
-	add_child(mi)
+	return mi
 
 
 func _build_hero() -> void:
@@ -331,12 +339,75 @@ func _dodge(way: Vector2) -> Vector2:
 	return out
 
 
+# ---------------------------------------------------------------- โหมดทอยเต๋า
+## เปิด/ปิดเส้นทาง: ระหว่างเปิด ศัตรูกับของลอยหายไป (ไปอยู่ในเหตุการณ์ของช่องแทน) และหินที่ขวางเส้นทางถูกเก็บ
+func set_lanes(on: bool) -> void:
+	stop()
+	if on and lanes == null:
+		lanes = LaneView.new()
+		add_child(lanes)
+	if lanes != null:
+		lanes.visible = on
+		lanes.aim_at([])
+	for l: Dictionary in foes + _loot:
+		l.node.visible = not on
+	for r in _rocks:
+		var p := plane(r.node.position)
+		r.node.visible = not on or p.distance_to(SpaceLanes.nodes()[SpaceLanes.nearest(p)].pos) > 2.4
+
+
+func on_lanes() -> bool:
+	return lanes != null and lanes.visible
+
+
+## แล่นตามเส้นไปจนสุด (last = ชะลอจอดที่ปลาย)
+func sail(line: PackedVector2Array, last: bool) -> void:
+	sailing = true
+	var total := SpaceLanes.length(line)
+	var far := 0.0
+	var pace := _vel.length()
+	while far < total:
+		await get_tree().process_frame
+		var delta := get_process_delta_time()
+		var top := 7.5 + 0.7 * float(ship.levels.engine)
+		pace = move_toward(pace, minf(top, sqrt(2.0 * 11.0 * (total - far)) + 0.5) if last else top, 16.0 * delta)
+		far += pace * delta
+		var p := SpaceLanes.along(line, minf(far, total))
+		var way := SpaceLanes.along(line, minf(far + 0.7, total)) - p
+		if way.length() > 0.05:
+			_head = rotate_toward(_head, way.angle(), 8.0 * delta)
+		_vel = Vector2.from_angle(_head) * pace
+		_pose(p, true, 1.0 - exp(-delta * 4.0))
+	if last:
+		_vel = Vector2.ZERO
+	sailing = false
+
+
+## ลอยนิ่งบนเส้นทาง
+func coast(delta: float) -> void:
+	_vel = Vector2.ZERO
+	_pose(pos(), false, 1.0 - exp(-delta * 4.0))
+
+
+func _pose(p: Vector2, going: bool, k: float) -> void:
+	speed_now = _vel.length()
+	hero.position = flat(p, sin(Time.get_ticks_msec() * 0.0021) * 0.05)
+	ship.pos = p
+	_hull.visible = true
+	SpaceKit.set_frame(_hull, posmod(roundi(_head / TAU * 16.0), 16))
+	_run_jets(going, going)
+	_aim(k)
+
+
 ## ของที่ขยับเองแม้ยานหยุด (เรียกจาก _process ของ visit)
 func live(delta: float, active: bool) -> void:
 	for r in _rocks:
 		r.turn += r.spin * delta
 		SpaceKit.set_frame(r.node, posmod(int(r.turn), 8))
-		r.node.position += flat(r.vel * delta)
+		if not on_lanes():
+			r.node.position += flat(r.vel * delta)
+	if on_lanes():
+		return
 	for l in _loot:
 		l.turn += delta * 5.0
 		SpaceKit.set_frame(l.node, posmod(int(l.turn), 8))

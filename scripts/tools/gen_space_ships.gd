@@ -61,12 +61,12 @@ func _initialize() -> void:
 		_save(sheet, n)
 	var still := {"anvil": [_anvil, 200, 30.0], "night_flyer": [_night_flyer, 300, 24.0], "quiet_star": [_quiet_star, 220, 200.0], "bastion": [_bastion, 240, 40.0],
 		"rock1": [_rock.bind(1, 15.0), 40, 0.0], "rock2": [_rock.bind(2, 11.0), 32, 0.0], "rock3": [_rock.bind(3, 20.0), 52, 0.0], "rock4": [_rock.bind(4, 7.0), 24, 0.0],
-		"crate": [_crate, 28, 30.0], "scrap": [_scrap, 18, 30.0]}
+		"crate": [_crate, 28, 30.0], "scrap": [_scrap, 18, 30.0], "buoy": [_buoy, 30, 20.0]}
 	for n: String in still:
 		if not only.is_empty() and not only.has(n):
 			continue
 		_clay(still[n][0], 1.0)
-		var spins := 8 if n.begins_with("rock") or n in ["crate", "scrap"] else 1
+		var spins := 8 if n.begins_with("rock") or n in ["crate", "scrap", "buoy"] else 1
 		var px: int = still[n][1]
 		var sheet := Image.create_empty(px * spins, px, false, Image.FORMAT_RGBA8)
 		for i in spins:
@@ -514,3 +514,13 @@ func _scrap() -> void:
 	_box(Vector3.ZERO, Vector3(5, 1.6, 4), "steel", 0.8)
 	_box(Vector3(1, 1, 0), Vector3(1.6, 4, 1.6), "rust", 0.6)
 	_lamp(Vector3(-3, 2, 1), Vector3(1.4, 1.2, 1.4), "cold")
+
+
+func _buoy() -> void: # ทุ่นนำทาง: ไฟบนเสา แผงรับแสงสองข้าง
+	_tube(1, Vector3(0, -2, 0), 4.2, 2.6, "steel")
+	_tube(1, Vector3(0, -5.5, 0), 2.6, 1.6, "dark")
+	_tube(1, Vector3(0, 0.6, 0), 4.8, 0.6, "brass", 0.1)
+	_box(Vector3(0, -2, 8.2), Vector3(2.4, 0.6, 3.4), "glass", 0.0, true)
+	_box(Vector3(0, -2, 5), Vector3(0.6, 0.6, 1.4), "dark", 0.0, true)
+	_tube(1, Vector3(0, 4, 0), 0.9, 3.0, "dark")
+	_lamp(Vector3(0, 7.6, 0), Vector3(1.6, 1.6, 1.6), "warm")
