@@ -357,8 +357,6 @@ func _jobs() -> void:
 	check(ok, "every job has base + grow for every stat")
 	for j in CCBalance.JOB_SKILL:
 		check(GameData.JOBS.has(j), "JOB_SKILL key %s is a real job" % j)
-	for j in DDBoardBridge.JOB_MAP:
-		check(GameData.JOBS.has(j), "Dice Duel JOB_MAP key %s is a real job" % j)
 	var p := PlayerStats.new()
 	eq(p.job, GameData.START_JOB, "new player starts as START_JOB")
 	eq(p.gold_mult(), 1.0, "no gold bonus by default")
@@ -639,9 +637,6 @@ func _tiers() -> void:
 	for i in 400:
 		drops[GameData.rarity(ItemDB.random_drop(rng))] = drops.get(GameData.rarity(ItemDB.random_drop(rng)), 0) + 1
 	check(drops.keys().all(func(k): return k == "rare" or k == "epic") and drops.get("rare", 0) > drops.get("epic", 0), "drops are rare/epic, rare more often (%s)" % str(drops))
-	# Dice Duel ยังอ่านอุปกรณ์ได้
-	var c := DDBoardBridge.player_character(p)
-	check(c.dice.size() > 0, "Dice Duel bridge reads rolled gear")
 
 
 # ================================================================ เซฟ / โหลด

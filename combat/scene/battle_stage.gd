@@ -44,11 +44,11 @@ var _look := LOOK
 var _cam_tw: Tween
 
 
-## ฉากหลังตามด่านและช่องที่ยืน
-static func place_for(stage: String, tile: Vector2i) -> String:
+## ฉากหลังตามด่านและช่องที่ยืน (in_town = ช่องเมืองที่บอสคุม)
+static func place_for(stage: String, tile: Vector2i, in_town := false) -> String:
 	if stage == "ship":
 		return "ship:garden" if tile.x <= 3 else ("ship:engine" if tile.x >= 15 else "ship:bridge")
-	return "desert:fort" if GameData.TOWNS.has(tile) else "desert:dunes"
+	return "desert:fort" if in_town else "desert:dunes"
 
 
 func build(place: String, job: String, monster_id: String, weapon := "melee") -> void:
