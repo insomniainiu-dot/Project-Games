@@ -4,8 +4,9 @@ class_name SaveGame
 ## เซฟอัตโนมัติตอนจบวัน (TurnManager) · เปิดเกมถ้ามีเซฟจะถาม Continue / New Game (main.gd)
 
 const PATH := "user://save.json"
-const VERSION := 3 ## v2: ฝ่าย / อีเวนต์ (karma, renown, scrip, fatigue, ...) — โหลด v1 ได้ (ใช้ค่าเริ่มต้น)
+const VERSION := 4 ## v2: ฝ่าย / อีเวนต์ (karma, renown, scrip, fatigue, ...) — โหลด v1 ได้ (ใช้ค่าเริ่มต้น)
                    ## v3: กระดาน 90 ช่องในยาน — เซฟเก่าย้ายพิกัดเมือง + ผู้เล่นกลับโรงจอด (_migrate_board)
+                   ## v4: มี 2 ด่าน (player.stage) — เซฟเก่าอยู่ด่านทะเลทรายที่ช่องเดิม
 
 ## พิกัดเมืองกระดานเก่า (30 ช่อง) -> ใหม่ (90 ช่อง)
 const OLD_TOWNS := {Vector2i(-2, 2): Vector2i(-1, 5), Vector2i(8, 2): Vector2i(18, 5)}
@@ -38,6 +39,8 @@ static func apply(state: GameState, data: Dictionary) -> bool:
 	state.player.from_dict(data.player)
 	if v < 3:
 		_migrate_board(state.player)
+	if not Board.layout(state.player.stage).has(state.player.tile): # ผังเปลี่ยนไปแล้ว: กลับจุดเริ่ม ไม่ให้ค้างนอกกระดาน
+		state.player.go_to_start()
 	return true
 
 

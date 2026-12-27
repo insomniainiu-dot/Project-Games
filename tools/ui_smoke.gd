@@ -91,7 +91,6 @@ func _run() -> void:
 	p.equip("Singularity Rod")
 	var ui := CCBattleUI.new()
 	root.add_child(ui)
-	ui.portraits = CCBridge.portraits("Bone Lord")
 	ui.state = CCBattle.create_battle(CCBridge.config(p, "Bone Lord", 5))
 	ui._shown_hp = [ui.state.units[0].hp, ui.state.units[1].hp]
 	ui._build()

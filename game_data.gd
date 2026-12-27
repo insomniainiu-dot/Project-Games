@@ -239,6 +239,7 @@ static func item_lines(item_id: String) -> String:
 # ---------------------------------------------------------------- มอนสเตอร์
 # sprite: ไฟล์สไปรต์ชีต (แถว 0 = หันหน้า, แถว 1 = หันซ้าย), frames = จำนวนเฟรมต่อแถว
 # cc_actions: ท่าของมอนสเตอร์ในระบบต่อสู้ช่องเช็ค {ท่า: น้ำหนักการสุ่ม} (ท่าดูใน CCBalance.ACTIONS, "guard" = ตั้งการ์ด)
+# sprite: ชีตจาก scripts/tools/gen_monsters.gd (แถวบน = หันหน้า, แถวล่าง = เดินซ้าย) · feet: พิกเซลว่างใต้เท้า
 # cc_defense: วิธีป้องกันของมอนสเตอร์ตอนโดนโจมตี {block/dodge/counter: น้ำหนักการสุ่ม}
 # unique_chance: โอกาสดรอปอาวุธ Unique ที่ยังไม่มีเมื่อชนะ (ไม่ใส่ = UNIQUE_DROP_CHANCE)
 # gear_chance: โอกาสดรอปอุปกรณ์ Rare/Epic เมื่อชนะ (ไม่ใส่ = ItemDB.GEAR_DROP_CHANCE)
@@ -246,29 +247,29 @@ static func item_lines(item_id: String) -> String:
 # offense/defense: น้ำหนักการสุ่มท่าของระบบต่อสู้เดิม (battle.gd) — Dice Duel ไม่ใช้แล้ว
 const MONSTERS := {
 	"Skeleton": {
-		"sprite": "res://monsters/skeleton.png", "frames": 8, "scale": 1.0, "tint": Color.WHITE,
+		"sprite": "res://monsters/desert/skeleton.png", "frames": 4, "feet": 5, "scale": 1.0, "tint": Color.WHITE,
 		"hp": 22, "atk": 8, "def": 4, "mag": 6, "spd": 5, "exp": 14, "gold": 22,
 		"dd_job": "ninja", "dd_personality": "bluffer", "cc_actions": {"attack": 3, "spell": 1}, "cc_defense": {"block": 2, "counter": 1},
 		"offense": {"attack": 5, "strike": 2, "magic": 3},
 		"defense": {"guard": 4, "counter": 2, "ward": 3},
 	},
 	"Goblin": {
-		"sprite": "res://monsters/goblin.png", "frames": 4, "scale": 1.0, "tint": Color.WHITE,
+		"sprite": "res://monsters/desert/goblin.png", "frames": 4, "feet": 5, "scale": 1.0, "tint": Color.WHITE,
 		"hp": 28, "atk": 10, "def": 5, "mag": 1, "spd": 7, "exp": 16, "gold": 30,
 		"dd_job": "thief", "dd_personality": "bluffer", "cc_actions": {"attack": 1}, "cc_defense": {"block": 1, "dodge": 2},
 		"offense": {"attack": 6, "strike": 4, "magic": 0},
 		"defense": {"guard": 5, "counter": 3, "ward": 1},
 	},
-	# ผู้คุมเมือง (ใช้สไปรต์เดิม ตัวใหญ่ขึ้น + สีเปลี่ยน)
+	# ผู้คุมเมือง
 	"Goblin Chief": {
-		"sprite": "res://monsters/goblin.png", "frames": 4, "scale": 1.3, "tint": Color(1.0, 0.75, 0.6),
+		"sprite": "res://monsters/desert/goblin_chief.png", "frames": 4, "feet": 7, "scale": 1.0, "tint": Color.WHITE,
 		"hp": 60, "atk": 15, "def": 9, "mag": 2, "spd": 8, "exp": 60, "gold": 120,
 		"dd_job": "warrior", "dd_personality": "aggressive", "cc_actions": {"attack": 3, "heavy_blow": 1, "guard": 1}, "cc_defense": {"block": 2, "counter": 2}, "unique_chance": 1.0, "gear_chance": 1.0,
 		"offense": {"attack": 5, "strike": 4, "magic": 0},
 		"defense": {"guard": 4, "counter": 4, "ward": 1},
 	},
 	"Bone Lord": {
-		"sprite": "res://monsters/skeleton.png", "frames": 8, "scale": 1.35, "tint": Color(0.8, 0.8, 1.15),
+		"sprite": "res://monsters/desert/bone_lord.png", "frames": 4, "feet": 5, "scale": 1.0, "tint": Color.WHITE,
 		"hp": 55, "atk": 12, "def": 8, "mag": 14, "spd": 7, "exp": 70, "gold": 140,
 		"dd_job": "magician", "dd_personality": "aggressive", "cc_actions": {"attack": 2, "spell": 2, "fireball": 1}, "cc_defense": {"block": 2, "dodge": 1}, "unique_chance": 1.0, "gear_chance": 1.0,
 		"offense": {"attack": 4, "strike": 2, "magic": 5},
@@ -276,26 +277,56 @@ const MONSTERS := {
 	},
 	# มอนสเตอร์ของอีเวนต์ (EventData) — ไม่อยู่ใน WILD_MONSTERS · ค่าพลังถูกปรับตามเลเวลตอนสู้ (EventData.fight_scale)
 	"Dust Stalker": {
-		"sprite": "res://monsters/goblin.png", "frames": 4, "scale": 0.9, "tint": Color(0.85, 0.7, 0.45),
+		"sprite": "res://monsters/desert/dust_stalker.png", "frames": 4, "feet": 8, "scale": 1.0, "tint": Color.WHITE,
 		"hp": 24, "atk": 9, "def": 3, "mag": 1, "spd": 9, "exp": 15, "gold": 15,
 		"dd_job": "thief", "dd_personality": "aggressive", "cc_actions": {"attack": 1}, "cc_defense": {"dodge": 2, "counter": 1},
 		"offense": {"attack": 6, "strike": 3, "magic": 0},
 		"defense": {"guard": 2, "counter": 4, "ward": 1},
 	},
 	"Rockhide Grazer": { # มินิบอสของอีเวนต์ (ตัวคูณ MINI_BOSS_MULT ตอนสู้)
-		"sprite": "res://monsters/goblin.png", "frames": 4, "scale": 1.5, "tint": Color(0.7, 0.6, 0.5),
+		"sprite": "res://monsters/desert/rockhide_grazer.png", "frames": 4, "feet": 9, "scale": 1.0, "tint": Color.WHITE,
 		"hp": 36, "atk": 10, "def": 3, "mag": 1, "spd": 4, "exp": 30, "gold": 50, # ARM ต่ำ: อาชีพตีเบาก็ล้มได้ (sim: tools/event_sim.gd)
 		"dd_job": "warrior", "dd_personality": "aggressive", "cc_actions": {"attack": 3, "heavy_blow": 1}, "cc_defense": {"block": 3, "counter": 1},
 		"gear_chance": 1.0,
 		"offense": {"attack": 5, "strike": 5, "magic": 0},
 		"defense": {"guard": 5, "counter": 2, "ward": 1},
 	},
+	# ด่าน 2 (ในยาน): เก่งกว่าด่านทะเลทรายเล็กน้อย
+	"Ash Trooper": {
+		"sprite": "res://monsters/desert/ash_trooper.png", "frames": 4, "feet": 5, "scale": 1.0, "tint": Color.WHITE,
+		"hp": 30, "atk": 10, "def": 6, "mag": 2, "spd": 5, "exp": 20, "gold": 32,
+		"dd_job": "warrior", "dd_personality": "aggressive", "cc_actions": {"attack": 3, "guard": 1}, "cc_defense": {"block": 3, "counter": 1},
+		"offense": {"attack": 6, "strike": 3, "magic": 0},
+		"defense": {"guard": 5, "counter": 3, "ward": 1},
+	},
+	"Dune Raider": {
+		"sprite": "res://monsters/desert/dune_raider.png", "frames": 4, "feet": 5, "scale": 1.0, "tint": Color.WHITE,
+		"hp": 26, "atk": 11, "def": 4, "mag": 2, "spd": 8, "exp": 19, "gold": 36,
+		"dd_job": "thief", "dd_personality": "bluffer", "cc_actions": {"attack": 1}, "cc_defense": {"dodge": 2, "block": 1},
+		"offense": {"attack": 6, "strike": 4, "magic": 0},
+		"defense": {"guard": 3, "counter": 4, "ward": 1},
+	},
+	"Veiled Oracle": { # ผู้คุม Crew Deck
+		"sprite": "res://monsters/desert/veiled_oracle.png", "frames": 4, "feet": 5, "scale": 1.0, "tint": Color.WHITE,
+		"hp": 62, "atk": 12, "def": 9, "mag": 16, "spd": 8, "exp": 85, "gold": 165,
+		"dd_job": "magician", "dd_personality": "aggressive", "cc_actions": {"attack": 2, "spell": 2, "fireball": 1}, "cc_defense": {"block": 2, "dodge": 1}, "unique_chance": 1.0, "gear_chance": 1.0,
+		"offense": {"attack": 3, "strike": 2, "magic": 6},
+		"defense": {"guard": 3, "counter": 2, "ward": 5},
+	},
+	"Raider Warlord": { # ผู้คุม Reactor Deck
+		"sprite": "res://monsters/desert/raider_warlord.png", "frames": 4, "feet": 6, "scale": 1.0, "tint": Color.WHITE,
+		"hp": 70, "atk": 17, "def": 10, "mag": 2, "spd": 8, "exp": 80, "gold": 150,
+		"dd_job": "warrior", "dd_personality": "aggressive", "cc_actions": {"attack": 3, "heavy_blow": 1, "guard": 1}, "cc_defense": {"block": 2, "counter": 2}, "unique_chance": 1.0, "gear_chance": 1.0,
+		"offense": {"attack": 5, "strike": 5, "magic": 0},
+		"defense": {"guard": 5, "counter": 4, "ward": 1},
+	},
 }
 
 const UNIQUE_DROP_CHANCE := 0.04
 
-# มอนสเตอร์ที่สุ่มเจอในช่องต่อสู้
+# มอนสเตอร์ที่สุ่มเจอในช่องต่อสู้ (ด่านทะเลทราย / ด่านในยาน)
 const WILD_MONSTERS := ["Skeleton", "Goblin"]
+const SHIP_WILD_MONSTERS := ["Ash Trooper", "Dune Raider"]
 
 # ---------------------------------------------------------------- ช่องกระดาน
 const TILE_TYPES := {
@@ -317,6 +348,9 @@ const TILE_TYPES := {
 const TOWNS := {
 	Vector2i(-1, 5): {"name": "Willowmere", "guard": "Goblin Chief", "tax": 20, "faction": "concord"},
 	Vector2i(18, 5): {"name": "Ashford", "guard": "Bone Lord", "tax": 25, "faction": "syndicate"},
+	# ด่านในยาน: พิกัดต้องไม่ซ้ำกับเมืองของด่านอื่น (เซฟเก็บเมืองที่ยึดแล้วเป็นพิกัด)
+	Vector2i(-1, 3): {"name": "Crew Deck", "guard": "Veiled Oracle", "tax": 25, "faction": "concord", "stage": "ship"},
+	Vector2i(19, 3): {"name": "Reactor Deck", "guard": "Raider Warlord", "tax": 30, "faction": "syndicate", "stage": "ship"},
 }
 
 # ช่องพิเศษ (ช่องที่ไม่อยู่ในนี้จะสุ่มตามรูปแบบใน main.gd)
@@ -328,6 +362,39 @@ const SPECIAL_TILES := {
 	Vector2i(4, 0): "smithy", # หน้าโมดูล ARMORY (ซ้ายของโรงจอด)
 	Vector2i(9, -1): "empty", # หน้าโรงจอด ปลอดภัย
 }
+const SHIP_SPECIAL_TILES := {
+	Vector2i(9, -2): "castle", # สะพานเดินเรือ หน้าประตูหกเหลี่ยม
+	Vector2i(-1, 3): "town",
+	Vector2i(19, 3): "town",
+	Vector2i(9, 8): "shop", # กลางทางเดินห้องเก็บของ
+	Vector2i(15, 0): "smithy", # หน้าห้อง ARMORY
+	Vector2i(9, -1): "empty",
+}
+
+# ---------------------------------------------------------------- ด่าน (ผังช่องของแต่ละด่านอยู่ใน Board.layout)
+const START_STAGE := "desert"
+const STAGES := {
+	"desert": {"title": "Stage 1: The Desert", "home": "the castle", "start": Vector2i(9, -2), "special": SPECIAL_TILES, "wild": WILD_MONSTERS,
+		"trap": "Falling rocks hit you"},
+	"ship": {"title": "Stage 2: Aboard the Night Flyer", "home": "the bridge", "start": Vector2i(9, -2), "special": SHIP_SPECIAL_TILES, "wild": SHIP_WILD_MONSTERS,
+		"trap": "A burst steam pipe scalds you"},
+}
+
+
+## ด่านถัดไป (วนกลับด่านแรก)
+static func next_stage(stage: String) -> String:
+	var ids := STAGES.keys()
+	return ids[(ids.find(stage) + 1) % ids.size()]
+
+
+## พิกัดเมืองของด่านนี้
+static func stage_towns(stage: String) -> Array[Vector2i]:
+	var out: Array[Vector2i] = []
+	for cell: Vector2i in TOWNS:
+		if TOWNS[cell].get("stage", START_STAGE) == stage:
+			out.append(cell)
+	return out
+
 
 # รูปแบบช่องทั่วไป วนตามลำดับ
 const TILE_PATTERN := ["battle", "gold", "battle", "item", "event", "battle", "trap", "gold", "event"]

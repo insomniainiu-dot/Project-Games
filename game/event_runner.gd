@@ -155,7 +155,8 @@ static func after_fight(player: PlayerStats, fight: Dictionary, result: String, 
 static func _fight_request(player: PlayerStats, spec: Dictionary, rng: RandomNumberGenerator) -> Dictionary:
 	var monster: String = spec.get("monster", EventData.WILD_FIGHT)
 	if monster == EventData.WILD_FIGHT:
-		monster = GameData.WILD_MONSTERS[rng.randi_range(0, GameData.WILD_MONSTERS.size() - 1)]
+		var wild: Array = GameData.STAGES[player.stage].wild
+		monster = wild[rng.randi_range(0, wild.size() - 1)]
 	var opts := {"scale": EventData.fight_scale(player.level, spec.get("boss", false), spec.get("weak", {}), float(spec.get("power", 1.0)))}
 	if spec.has("hero_mods"):
 		opts.hero_mods = spec.hero_mods

@@ -72,6 +72,18 @@ func _end_day() -> void:
 		await _ui.dialogs.message("Day %d begins. Your towns paid %d Gold in taxes." % [_state.day, tax])
 
 
+## ทำงานนอกเทิร์น (เช่น ย้ายด่าน) โดยล็อกปุ่มไว้จนเสร็จ — ไม่ทำอะไรถ้ากำลังทอย/เดิน หรือมีหน้าต่างเปิดอยู่
+func run_outside_turn(job: Callable) -> void:
+	if _busy or _ui.is_blocked() or not _ui.controls_enabled():
+		return
+	_busy = true
+	_ui.set_controls_enabled(false)
+	await job.call()
+	_busy = false
+	_ui.set_controls_enabled(true)
+	_state.notify()
+
+
 ## หน้าต่างสวมใส่อุปกรณ์ (ปุ่ม Equip)
 func _open_equip() -> void:
 	if _busy or _ui.is_blocked():

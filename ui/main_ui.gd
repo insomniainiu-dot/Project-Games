@@ -11,6 +11,7 @@ signal roll_requested
 signal bag_requested
 signal equip_requested
 signal passive_requested
+signal travel_requested
 signal _direction_picked(dir: Vector2i)
 signal _dice_done(results: Array)
 
@@ -19,6 +20,7 @@ var dialogs: Dialogs
 var equip_window: EquipWindow
 var passive_window: PassiveWindow
 var _passive_button: Button
+var _travel_button: Button # ย้ายด่าน (โชว์เฉพาะตอนยืนที่จุดเริ่มของด่าน)
 
 var _dice_label: Label
 var _steps_label: Label
@@ -37,23 +39,29 @@ func build() -> void:
 	var ui := CanvasLayer.new()
 	add_child(ui)
 
-	_dice_label = _label(Vector2(24, 20), 28, "Press Space or click Roll")
+	_dice_label = _label(Vector2(16, 12), 19, "Press Space or click Roll")
 	ui.add_child(_dice_label)
-	_steps_label = _label(Vector2(24, 130), 22, "")
+	_steps_label = _label(Vector2(16, 86), 17, "")
 	ui.add_child(_steps_label)
 
-	_roll_button = _button("Roll Dice", Vector2(24, 70), Vector2(160, 50))
+	var row := HBoxContainer.new()
+	row.position = Vector2(16, 44)
+	row.add_theme_constant_override("separation", 6)
+	ui.add_child(row)
+	_roll_button = _button("Roll", "dice", row)
 	_roll_button.pressed.connect(roll_requested.emit)
-	ui.add_child(_roll_button)
-	_bag_button = _button("Bag", Vector2(194, 70), Vector2(100, 50))
+	_bag_button = _button("Bag", "bag", row)
 	_bag_button.pressed.connect(bag_requested.emit)
-	ui.add_child(_bag_button)
-	_equip_button = _button("Equip", Vector2(304, 70), Vector2(110, 50))
+	_equip_button = _button("Equip", "armor", row)
 	_equip_button.pressed.connect(equip_requested.emit)
-	ui.add_child(_equip_button)
-	_passive_button = _button("Passive", Vector2(424, 70), Vector2(140, 50))
+	_passive_button = _button("Passive", "passive", row)
 	_passive_button.pressed.connect(passive_requested.emit)
-	ui.add_child(_passive_button)
+
+	_travel_button = _button("", "travel", ui)
+	_travel_button.position = Vector2(16, 114)
+	_travel_button.modulate = Color(1.2, 1.08, 0.7)
+	_travel_button.visible = false
+	_travel_button.pressed.connect(travel_requested.emit)
 
 	hud = Hud.new()
 	add_child(hud)
@@ -114,13 +122,19 @@ func set_controls_enabled(enabled: bool) -> void:
 	_bag_button.disabled = not enabled
 	_equip_button.disabled = not enabled
 	_passive_button.disabled = not enabled
+	_travel_button.disabled = not enabled
+
+
+## ปุ่มย้ายด่าน ("" = ซ่อน)
+func set_travel(title: String) -> void:
+	_travel_button.text = "Go to " + title
+	_travel_button.visible = title != ""
 
 
 ## ปุ่ม Passive บอกแต้มที่ยังไม่ได้ใช้ (เรืองทองเมื่อมีแต้ม)
 func set_passive_points(n: int) -> void:
 	_passive_button.text = "Passive +%d" % n if n > 0 else "Passive"
 	_passive_button.modulate = Color(1.25, 1.1, 0.6) if n > 0 else Color.WHITE
-	_passive_button.custom_minimum_size.x = 170 if n > 0 else 140
 
 
 ## มีหน้าต่างอะไรเปิดบังกระดานอยู่ไหม
@@ -191,11 +205,15 @@ func _label(pos: Vector2, font_size: int, text: String) -> Label:
 	return l
 
 
-func _button(text: String, pos: Vector2, min_size: Vector2) -> Button:
+func _button(text: String, pic: String, parent: Node) -> Button:
 	var b := Button.new()
 	b.text = text
-	b.position = pos
-	b.custom_minimum_size = min_size
-	b.add_theme_font_size_override("font_size", 24)
+	b.icon = UiKit.icon(pic)
+	b.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
+	b.add_theme_constant_override("icon_max_width", 20)
+	b.add_theme_constant_override("h_separation", 5)
+	b.custom_minimum_size = Vector2(0, 34)
+	b.add_theme_font_size_override("font_size", 15)
 	b.focus_mode = Control.FOCUS_NONE # กัน Space กดปุ่มซ้ำ
+	parent.add_child(b)
 	return b

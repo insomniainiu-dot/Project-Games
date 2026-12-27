@@ -1,87 +1,170 @@
 extends Node3D
 ## ฉากหลักของเกมกระดานแบบ HD-2D: ประกอบระบบต่าง ๆ เข้าด้วยกันเท่านั้น
 ## ตัวระบบอยู่ในไฟล์ของแต่ละส่วน:
-##   world/  scene_lighting.gd (แสง/กล้อง), scenery.gd (ของตกแต่ง), mesh_factory.gd
-##   board/  board.gd (ผังกระดาน), board_walker.gd (เดิน + เลือกทาง)
+##   world/  desert_world.gd (ด่าน 1 ทะเลทราย), ship_world.gd (ด่าน 2 ในยาน), board_camera.gd (กล้องร่วม),
+##           desert_kit.gd / ship_kit.gd (ชิ้นส่วนฉาก), mesh_factory.gd
+##   board/  board.gd (ผังกระดานของแต่ละด่าน), board_walker.gd (เดิน + เลือกทาง)
 ##   game/   game_state.gd, turn_manager.gd (ลำดับเทิร์น), tile_events.gd (เหตุการณ์บนช่อง), shops.gd
 ##   ui/     main_ui.gd (ปุ่ม/ลูกเต๋า/HUD/กล่องข้อความ)
+## ย้ายด่าน: ยืนที่จุดเริ่มของด่าน (ปราสาท / สะพานเดินเรือ) แล้วกดปุ่ม "Go to Stage ..."
+
+const FADE := 0.45
 
 var state := GameState.new()
 var _ui: MainUI
 var _events: TileEvents
+var _walker: BoardWalker
+var _turns: TurnManager
+var _witch: Witch
+var _board: Board
+var _world: Node3D # DesertWorld หรือ ShipWorld
+var _curtain: ColorRect
+var _curtain_text: Label
 
 
 func _ready() -> void:
 	randomize()
-	var rng := RandomNumberGenerator.new()
-	rng.seed = 42 # ให้ของตกแต่งอยู่ที่เดิมทุกครั้ง (Board ใช้ก่อน แล้ว Scenery ใช้ต่อ)
 
-	# ---- โลก 3D
-	var lighting := SceneLighting.new()
-	add_child(lighting)
-	lighting.build()
-	var board := Board.new()
-	add_child(board)
-	board.build(rng)
-	var scenery := Scenery.new()
-	add_child(scenery)
-	scenery.build(board, rng)
-
-	var witch := Witch.new()
-	add_child(witch)
-	witch.position = Board.tile_pos(state.player.tile)
-	lighting.follow(witch)
+	_witch = Witch.new()
+	add_child(_witch)
+	_witch.set_job(state.player.job)
+	_build_stage()
 
 	# ---- UI
 	var ui := MainUI.new()
 	add_child(ui)
 	ui.build()
+	_build_curtain()
 	state.changed.connect(func():
-		ui.hud.refresh(state.player, state.day)
-		ui.set_passive_points(state.player.unspent_points()))
+		var p := state.player
+		ui.hud.refresh(p, state.day)
+		_witch.set_job(p.job)
+		ui.set_passive_points(p.unspent_points())
+		var home := p.tile == Board.start_tile(p.stage)
+		ui.set_travel(GameData.STAGES[GameData.next_stage(p.stage)].title if home else ""))
 
 	# ---- ระบบเกม
 	var shops := Shops.new()
 	add_child(shops)
 	shops.setup(state, ui.dialogs, ui.equip_window)
-	var events := TileEvents.new()
-	add_child(events)
-	events.setup(state, board, witch, ui.dialogs, shops)
-	var walker := BoardWalker.new()
-	add_child(walker)
-	walker.setup(board, ui)
-	var turns := TurnManager.new()
-	add_child(turns)
-	turns.setup(state, walker, events, witch, ui)
+	_events = TileEvents.new()
+	add_child(_events)
+	_events.setup(state, _board, _witch, ui.dialogs, shops)
+	_events.passive_window = ui.passive_window
+	_walker = BoardWalker.new()
+	add_child(_walker)
+	_walker.setup(_board, ui)
+	_walker.choosing.connect(func(on: bool): _world.set_choosing(on))
+	_turns = TurnManager.new()
+	add_child(_turns)
+	_turns.setup(state, _walker, _events, _witch, ui)
+	ui.travel_requested.connect(func(): _turns.run_outside_turn(travel.bind(GameData.next_stage(state.player.stage))))
 
 	_ui = ui
-	_events = events
 	state.notify()
-	await _offer_continue(ui, events, witch)
+	await _offer_continue(ui)
 
 
-## DEBUG: F9 = เข้า Mothership (ฉากยานของช่องปราสาท) ทันที ใช้ได้ตอนรอทอยเท่านั้น
+# ================================================================ ด่าน
+## สร้างกระดานและฉากของด่านที่ผู้เล่นอยู่ (ทิ้งของเดิม)
+func _build_stage() -> void:
+	for old: Node3D in [_world, _board]:
+		if old != null:
+			remove_child(old)
+			old.queue_free()
+	var stage := state.player.stage
+	_board = Board.new()
+	add_child(_board)
+	if stage == "ship":
+		_board.build(ShipWorld.FLIGHT_MOODS[ShipWorld.mood_name].sand_light, stage)
+		_world = ShipWorld.new()
+	else:
+		_board.build(DesertKit.MOODS[DesertWorld.mood_name].sand_light, stage)
+		_world = DesertWorld.new()
+	add_child(_world)
+	_world.build(_board)
+	_witch.position = Board.tile_pos(state.player.tile)
+	_witch.end_walk()
+	_world.follow(_witch)
+	if _events != null:
+		_events.set_board(_board)
+		_walker.set_board(_board)
+
+
+## ย้ายไปจุดเริ่มของอีกด่าน (จอมืดลง ขึ้นชื่อด่าน แล้วสว่างขึ้น) — ไม่กินวัน
+func travel(stage: String) -> void:
+	state.player.go_to_start(stage)
+	await _rebuild_behind_curtain()
+	state.notify()
+
+
+func _rebuild_behind_curtain() -> void:
+	_curtain_text.text = GameData.STAGES[state.player.stage].title
+	_curtain.visible = true
+	await create_tween().tween_property(_curtain, "modulate:a", 1.0, FADE).finished
+	await get_tree().process_frame # ให้ชื่อด่านขึ้นจอก่อนเครื่องเริ่มสร้างฉาก
+	_build_stage()
+	await get_tree().create_timer(0.5).timeout
+	await create_tween().tween_property(_curtain, "modulate:a", 0.0, FADE).finished
+	_curtain.visible = false
+
+
+func _build_curtain() -> void:
+	var layer := CanvasLayer.new()
+	layer.layer = 4 # ทับ HUD แต่อยู่ใต้กล่องข้อความ
+	add_child(layer)
+	_curtain = ColorRect.new()
+	_curtain.color = Color(0.03, 0.025, 0.03)
+	_curtain.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_curtain.modulate.a = 0.0
+	_curtain.visible = false
+	layer.add_child(_curtain)
+	_curtain_text = Label.new()
+	_curtain_text.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_curtain_text.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_curtain_text.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	_curtain_text.add_theme_font_size_override("font_size", 40)
+	_curtain_text.add_theme_color_override("font_color", Color(1.0, 0.86, 0.6))
+	_curtain.add_child(_curtain_text)
+
+
+# ================================================================ ปุ่ม debug / เซฟ
+## DEBUG (ใช้ได้ตอนรอทอยเท่านั้น): F7 = ย้ายด่านทันทีจากช่องไหนก็ได้ · F8 = เปลี่ยนโทนแสงของด่านนี้
+## F9 = เข้า Mothership (ฉากยานของช่องปราสาท)
 func _unhandled_input(event: InputEvent) -> void:
-	if event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_F9:
-		if _ui == null or not _ui.controls_enabled():
-			return
-		get_viewport().set_input_as_handled()
-		_ui.set_controls_enabled(false)
-		await _events.visit_mothership(state.player)
-		_ui.set_controls_enabled(true)
-		state.notify()
+	var k := event as InputEventKey
+	if k == null or not k.pressed or k.echo or _ui == null:
+		return
+	match k.keycode:
+		KEY_F7:
+			_turns.run_outside_turn(travel.bind(GameData.next_stage(state.player.stage)))
+		KEY_F8:
+			if state.player.stage == "ship":
+				ShipWorld.mood_name = _after(ShipWorld.FLIGHT_MOODS.keys(), ShipWorld.mood_name)
+			else:
+				DesertWorld.mood_name = _after(DesertKit.MOODS.keys(), DesertWorld.mood_name)
+			_turns.run_outside_turn(_rebuild_behind_curtain)
+		KEY_F9:
+			get_viewport().set_input_as_handled()
+			_turns.run_outside_turn(_events.visit_mothership.bind(state.player))
+
+
+static func _after(list: Array, current: String) -> String:
+	return list[(list.find(current) + 1) % list.size()]
 
 
 ## มีเซฟอยู่: ถาม Continue / New Game (New Game ลบเซฟเดิมตอนจบวันแรกเอง เพราะเซฟทับ)
-func _offer_continue(ui: MainUI, events: TileEvents, witch: Witch) -> void:
+func _offer_continue(ui: MainUI) -> void:
 	if not SaveGame.has_save():
 		return
 	ui.set_controls_enabled(false)
 	var pick := await ui.dialogs.choose("Welcome back, Commander.", ["Continue (Day %d)" % SaveGame.saved_day(), "New Game"])
 	if pick == 0:
 		if SaveGame.load_into(state):
-			witch.position = Board.tile_pos(state.player.tile)
-			events.refresh_town_guards()
+			if state.player.stage != _board.stage:
+				await _rebuild_behind_curtain()
+			_witch.position = Board.tile_pos(state.player.tile)
+			_events.refresh_town_guards()
 		else:
 			await ui.dialogs.message("The save file couldn't be read. Starting a new game.")
 	ui.set_controls_enabled(true)
