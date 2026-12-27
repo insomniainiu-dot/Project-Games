@@ -1,0 +1,399 @@
+[gd_scene format=3]
+
+[ext_resource type="PackedScene" path="res://scenes/levels/derelict_blockout.tscn" id="1_blockout"]
+[ext_resource type="PackedScene" path="res://scenes/player/player.tscn" id="2_player"]
+[ext_resource type="Script" path="res://scripts/camera/follow_camera.gd" id="3_cam"]
+[ext_resource type="Script" path="res://scripts/fx/emergency_light.gd" id="4_emergency"]
+[ext_resource type="Script" path="res://scripts/fx/flicker_light.gd" id="5_flicker"]
+[ext_resource type="Script" path="res://scripts/levels/derelict_level.gd" id="6_level"]
+[ext_resource type="Shader" path="res://shaders/post_horror.gdshader" id="7_post"]
+[ext_resource type="Script" path="res://scripts/fx/steam_vent.gd" id="8_steam"]
+
+[sub_resource type="ShaderMaterial" id="Mat_post"]
+shader = ExtResource("7_post")
+
+[sub_resource type="ParticleProcessMaterial" id="PPM_dust"]
+emission_shape = 3
+emission_box_extents = Vector3(11, 1.5, 4)
+direction = Vector3(1, 0.2, 0)
+spread = 180.0
+initial_velocity_min = 0.02
+initial_velocity_max = 0.08
+gravity = Vector3(0, -0.01, 0)
+turbulence_enabled = true
+turbulence_noise_strength = 0.4
+turbulence_noise_scale = 6.0
+turbulence_influence_min = 0.02
+turbulence_influence_max = 0.06
+
+[sub_resource type="StandardMaterial3D" id="Mat_dust"]
+transparency = 1
+albedo_color = Color(0.8, 0.88, 0.85, 0.55)
+emission_enabled = true
+emission = Color(0.12, 0.16, 0.16, 1)
+billboard_mode = 3
+particles_anim_h_frames = 1
+particles_anim_v_frames = 1
+particles_anim_loop = false
+
+[sub_resource type="QuadMesh" id="Mesh_dust"]
+material = SubResource("Mat_dust")
+size = Vector2(0.0625, 0.0625)
+
+[sub_resource type="Curve" id="Curve_steam"]
+_data = [Vector2(0, 0.25), 0.0, 1.5, 0, 0, Vector2(1, 1), 0.0, 0.0, 0, 0]
+point_count = 2
+
+[sub_resource type="CurveTexture" id="CurveTex_steam"]
+curve = SubResource("Curve_steam")
+
+[sub_resource type="Gradient" id="Grad_steam_life"]
+colors = PackedColorArray(0.85, 0.95, 0.95, 0.0, 0.85, 0.95, 0.95, 0.55, 0.8, 0.9, 0.92, 0.0)
+offsets = PackedFloat32Array(0, 0.12, 1)
+
+[sub_resource type="GradientTexture1D" id="GradTex_steam_life"]
+gradient = SubResource("Grad_steam_life")
+
+[sub_resource type="ParticleProcessMaterial" id="PPM_steam"]
+emission_shape = 1
+emission_sphere_radius = 0.05
+direction = Vector3(0, 0.15, 1)
+spread = 14.0
+initial_velocity_min = 1.6
+initial_velocity_max = 2.6
+gravity = Vector3(0, 0.7, 0)
+damping_min = 1.2
+damping_max = 2.0
+scale_min = 0.6
+scale_max = 1.0
+scale_curve = SubResource("CurveTex_steam")
+color_ramp = SubResource("GradTex_steam_life")
+turbulence_enabled = true
+turbulence_noise_strength = 0.6
+turbulence_influence_min = 0.05
+turbulence_influence_max = 0.12
+
+[sub_resource type="Gradient" id="Grad_puff"]
+colors = PackedColorArray(1, 1, 1, 1, 1, 1, 1, 0)
+
+[sub_resource type="GradientTexture2D" id="Tex_puff"]
+gradient = SubResource("Grad_puff")
+width = 16
+height = 16
+fill = 1
+fill_from = Vector2(0.5, 0.5)
+fill_to = Vector2(1, 0.5)
+
+[sub_resource type="StandardMaterial3D" id="Mat_steam"]
+transparency = 1
+vertex_color_use_as_albedo = true
+albedo_texture = SubResource("Tex_puff")
+billboard_mode = 3
+particles_anim_h_frames = 1
+particles_anim_v_frames = 1
+particles_anim_loop = false
+texture_filter = 0
+
+[sub_resource type="QuadMesh" id="Mesh_steam"]
+material = SubResource("Mat_steam")
+size = Vector2(0.5, 0.5)
+
+[sub_resource type="BoxShape3D" id="Shape_salvage"]
+size = Vector3(3, 2, 2.8)
+
+[sub_resource type="BoxShape3D" id="Shape_exit"]
+size = Vector3(1, 2, 3)
+
+[sub_resource type="StandardMaterial3D" id="Mat_core"]
+albedo_color = Color(0.9, 0.6, 0.15, 1)
+emission_enabled = true
+emission = Color(1, 0.62, 0.2, 1)
+emission_energy_multiplier = 2.5
+
+[sub_resource type="BoxMesh" id="Mesh_core"]
+material = SubResource("Mat_core")
+size = Vector3(0.22, 0.3, 0.22)
+
+[sub_resource type="StandardMaterial3D" id="Mat_airlock"]
+albedo_color = Color(0.03, 0.08, 0.1, 1)
+emission_enabled = true
+emission = Color(0.3, 0.9, 1, 1)
+emission_energy_multiplier = 0.25
+
+[sub_resource type="BoxMesh" id="Mesh_airlock"]
+material = SubResource("Mat_airlock")
+size = Vector3(0.9, 0.02, 2.6)
+
+[sub_resource type="CameraAttributesPractical" id="CamAttr"]
+dof_blur_far_enabled = true
+dof_blur_near_enabled = true
+dof_blur_amount = 0.1
+
+[sub_resource type="Environment" id="Env"]
+background_mode = 1
+background_color = Color(0.006, 0.01, 0.012, 1)
+ambient_light_source = 2
+ambient_light_color = Color(0.3, 0.52, 0.55, 1)
+ambient_light_energy = 0.35
+tonemap_mode = 2
+tonemap_exposure = 1.1
+tonemap_white = 6.0
+ssao_enabled = true
+ssao_radius = 1.2
+ssao_intensity = 2.2
+ssao_power = 1.6
+glow_enabled = true
+glow_intensity = 0.9
+glow_strength = 1.1
+glow_bloom = 0.04
+glow_blend_mode = 1
+glow_hdr_threshold = 0.85
+volumetric_fog_enabled = true
+volumetric_fog_density = 0.025
+volumetric_fog_albedo = Color(0.62, 0.8, 0.82, 1)
+volumetric_fog_emission = Color(0.01, 0.025, 0.028, 1)
+volumetric_fog_anisotropy = 0.35
+volumetric_fog_length = 48.0
+adjustment_enabled = true
+adjustment_contrast = 1.08
+adjustment_saturation = 0.9
+
+[sub_resource type="StandardMaterial3D" id="Mat_redlamp"]
+albedo_color = Color(0.3, 0.05, 0.04, 1)
+emission_enabled = true
+emission = Color(1, 0.12, 0.08, 1)
+emission_energy_multiplier = 4.0
+
+[sub_resource type="BoxMesh" id="Mesh_redlamp"]
+material = SubResource("Mat_redlamp")
+size = Vector3(0.35, 0.22, 0.18)
+
+[sub_resource type="StandardMaterial3D" id="Mat_tube"]
+albedo_color = Color(0.8, 0.9, 0.88, 1)
+emission_enabled = true
+emission = Color(0.78, 1, 0.93, 1)
+emission_energy_multiplier = 5.0
+
+[sub_resource type="BoxMesh" id="Mesh_tube"]
+material = SubResource("Mat_tube")
+size = Vector3(1.4, 0.07, 0.1)
+
+[node name="DerelictCorridor" type="Node3D"]
+script = ExtResource("6_level")
+
+[node name="WorldEnvironment" type="WorldEnvironment" parent="."]
+environment = SubResource("Env")
+
+[node name="Blockout" parent="." instance=ExtResource("1_blockout")]
+
+[node name="Player" parent="." instance=ExtResource("2_player")]
+position = Vector3(-11, 0, 0)
+
+[node name="Camera" type="Camera3D" parent="." node_paths=PackedStringArray("target")]
+attributes = SubResource("CamAttr")
+current = true
+fov = 25.0
+script = ExtResource("3_cam")
+target = NodePath("../Player")
+
+[node name="Lighting" type="Node3D" parent="."]
+
+[node name="FillLight" type="DirectionalLight3D" parent="Lighting"]
+position = Vector3(0, 8, 0)
+rotation_degrees = Vector3(-62, -25, 0)
+light_color = Color(0.45, 0.7, 0.75, 1)
+light_energy = 0.12
+light_volumetric_fog_energy = 0.0
+shadow_enabled = true
+directional_shadow_mode = 0
+directional_shadow_max_distance = 40.0
+
+[node name="RedLampRoom" type="MeshInstance3D" parent="Lighting"]
+position = Vector3(4.2, 3.05, -3.92)
+mesh = SubResource("Mesh_redlamp")
+
+[node name="EmergencyRoom" type="OmniLight3D" parent="Lighting" node_paths=PackedStringArray("lamp_mesh")]
+position = Vector3(4.2, 2.85, -3.6)
+light_color = Color(1, 0.12, 0.08, 1)
+light_energy = 1.5
+light_volumetric_fog_energy = 2.0
+shadow_enabled = true
+omni_range = 9.0
+omni_attenuation = 1.3
+script = ExtResource("4_emergency")
+lamp_mesh = NodePath("../RedLampRoom")
+
+[node name="RedLampCorridor" type="MeshInstance3D" parent="Lighting"]
+position = Vector3(-13.9, 2.5, 0)
+rotation_degrees = Vector3(0, 90, 0)
+mesh = SubResource("Mesh_redlamp")
+
+[node name="EmergencyCorridor" type="OmniLight3D" parent="Lighting" node_paths=PackedStringArray("lamp_mesh")]
+position = Vector3(-13.5, 2.3, 0)
+light_color = Color(1, 0.12, 0.08, 1)
+light_energy = 1.5
+light_volumetric_fog_energy = 2.0
+shadow_enabled = true
+omni_range = 7.0
+omni_attenuation = 1.3
+script = ExtResource("4_emergency")
+max_energy = 2.0
+phase = 0.45
+lamp_mesh = NodePath("../RedLampCorridor")
+
+[node name="FluoroTube" type="MeshInstance3D" parent="Lighting"]
+position = Vector3(-6.5, 2.8, -1.45)
+mesh = SubResource("Mesh_tube")
+
+[node name="FluoroLight" type="OmniLight3D" parent="Lighting" node_paths=PackedStringArray("tube_mesh")]
+position = Vector3(-6.5, 2.55, -1.0)
+light_color = Color(0.78, 1, 0.93, 1)
+light_energy = 1.6
+light_volumetric_fog_energy = 1.5
+shadow_enabled = true
+omni_range = 6.0
+omni_attenuation = 1.1
+script = ExtResource("5_flicker")
+tube_mesh = NodePath("../FluoroTube")
+
+[node name="ScreenGlow1" type="OmniLight3D" parent="Lighting"]
+position = Vector3(2, 1.5, -3.2)
+light_color = Color(0.3, 1, 0.5, 1)
+light_energy = 0.8
+light_volumetric_fog_energy = 0.6
+omni_range = 2.6
+script = ExtResource("4_emergency")
+color = Color(0.3, 1, 0.5, 1)
+period = 0.9
+min_energy = 0.65
+max_energy = 0.85
+sharpness = 1.0
+
+[node name="ScreenGlow2" type="OmniLight3D" parent="Lighting"]
+position = Vector3(4.2, 1.5, -3.2)
+light_color = Color(0.3, 1, 0.5, 1)
+light_energy = 0.8
+light_volumetric_fog_energy = 0.6
+omni_range = 2.6
+script = ExtResource("4_emergency")
+color = Color(0.3, 1, 0.5, 1)
+period = 1.1
+min_energy = 0.65
+max_energy = 0.85
+sharpness = 1.0
+phase = 0.3
+
+[node name="ScreenGlow3" type="OmniLight3D" parent="Lighting"]
+position = Vector3(6.4, 1.5, -3.2)
+light_color = Color(0.3, 1, 0.5, 1)
+light_energy = 0.8
+light_volumetric_fog_energy = 0.6
+omni_range = 2.6
+script = ExtResource("4_emergency")
+color = Color(0.3, 1, 0.5, 1)
+period = 0.8
+min_energy = 0.65
+max_energy = 0.85
+sharpness = 1.0
+phase = 0.6
+
+[node name="ScreenGlowIsland" type="OmniLight3D" parent="Lighting"]
+position = Vector3(4.5, 1.4, 1)
+light_color = Color(0.3, 1, 0.5, 1)
+light_energy = 0.7
+light_volumetric_fog_energy = 0.8
+omni_range = 2.4
+script = ExtResource("4_emergency")
+color = Color(0.3, 1, 0.5, 1)
+period = 1.3
+min_energy = 0.55
+max_energy = 0.75
+sharpness = 1.0
+
+[node name="FX" type="Node3D" parent="."]
+
+[node name="Dust" type="GPUParticles3D" parent="FX"]
+position = Vector3(-3, 1.5, 0)
+amount = 320
+lifetime = 14.0
+preprocess = 14.0
+visibility_aabb = AABB(-12, -2, -5, 24, 5, 10)
+process_material = SubResource("PPM_dust")
+draw_pass_1 = SubResource("Mesh_dust")
+
+[node name="SteamVent" type="GPUParticles3D" parent="FX" node_paths=PackedStringArray("vent_light")]
+position = Vector3(-5, 1.3, -0.98)
+amount = 70
+lifetime = 1.8
+visibility_aabb = AABB(-2, -1, -1, 4, 4, 5)
+process_material = SubResource("PPM_steam")
+draw_pass_1 = SubResource("Mesh_steam")
+script = ExtResource("8_steam")
+vent_light = NodePath("../SteamGlow")
+
+[node name="SteamGlow" type="OmniLight3D" parent="FX"]
+position = Vector3(-5, 1.5, -0.4)
+light_color = Color(0.7, 0.95, 0.95, 1)
+light_energy = 0.0
+light_volumetric_fog_energy = 2.0
+omni_range = 2.0
+
+[node name="PostFX" type="CanvasLayer" parent="."]
+
+[node name="Post" type="ColorRect" parent="PostFX"]
+material = SubResource("Mat_post")
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+
+[node name="Objectives" type="Node3D" parent="."]
+
+[node name="SalvageZone" type="Area3D" parent="Objectives"]
+position = Vector3(4.5, 1, 1)
+
+[node name="Shape" type="CollisionShape3D" parent="Objectives/SalvageZone"]
+shape = SubResource("Shape_salvage")
+
+[node name="DataCore" type="MeshInstance3D" parent="Objectives"]
+position = Vector3(4.5, 1.2, 1)
+mesh = SubResource("Mesh_core")
+
+[node name="CoreGlow" type="OmniLight3D" parent="Objectives/DataCore"]
+light_color = Color(1, 0.62, 0.2, 1)
+light_energy = 0.6
+omni_range = 1.6
+
+[node name="ExitZone" type="Area3D" parent="Objectives"]
+position = Vector3(-13.4, 1, 0)
+
+[node name="Shape" type="CollisionShape3D" parent="Objectives/ExitZone"]
+shape = SubResource("Shape_exit")
+
+[node name="AirlockPad" type="MeshInstance3D" parent="Objectives"]
+position = Vector3(-13.45, 0.012, 0)
+mesh = SubResource("Mesh_airlock")
+
+[node name="HUD" type="CanvasLayer" parent="."]
+layer = 2
+
+[node name="Hint" type="Label" parent="HUD"]
+anchors_preset = 7
+anchor_left = 0.5
+anchor_top = 1.0
+anchor_right = 0.5
+anchor_bottom = 1.0
+offset_left = -400.0
+offset_top = -56.0
+offset_right = 400.0
+offset_bottom = -24.0
+grow_horizontal = 2
+grow_vertical = 0
+mouse_filter = 2
+theme_override_colors/font_color = Color(0.6, 1, 0.75, 0.85)
+theme_override_colors/font_outline_color = Color(0, 0, 0, 1)
+theme_override_constants/outline_size = 6
+theme_override_font_sizes/font_size = 18
+horizontal_alignment = 1

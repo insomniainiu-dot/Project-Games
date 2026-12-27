@@ -1,16 +1,18 @@
 extends Node
 ## ฉากหลักของเกมกระดาน: ประกอบระบบต่าง ๆ เข้าด้วยกันเท่านั้น
 ## ตัวระบบอยู่ในไฟล์ของแต่ละส่วน:
-##   view2d/ view2d_board.gd (ผังภาพของกระดาน + สไปรต์)
-##   world/  hd2d_renderer.gd (แสดงฉาก view2d เป็น 2D-HD — ที่ใช้อยู่), board_view_3d.gd (ฉาก 3D รุ่นแรก)
+##   world/  board_view_3d.gd (ดาดฟ้ายาน — ที่ใช้อยู่), scenery.gd, scene_lighting.gd, hd2d_renderer.gd (แสดงฉาก view2d เป็น 2D-HD)
+##   view2d/ view2d_board.gd (ผังภาพ 2D ของกระดาน เปิดดูแยกได้ ยังเป็นภาพแฟนตาซี)
 ##   board/  board.gd (ผังกระดาน), board_walker.gd (เดิน + เลือกทาง)
 ##   game/   game_state.gd, turn_manager.gd (ลำดับเทิร์น), tile_events.gd (เหตุการณ์บนช่อง), shops.gd
 ##   ui/     main_ui.gd (ปุ่ม/ลูกเต๋า/HUD/กล่องข้อความ)
 
-## HD_2D = สไปรต์พิกเซลในฉาก 3D (ค่าปกติ), FLAT_2D = 2D ล้วน, DIORAMA_3D = ฉาก 3D รุ่นแรก
-@export var look := HD2DRenderer.Look.HD_2D
+## DIORAMA_3D = ดาดฟ้ายานอวกาศ (ค่าปกติ), HD_2D / FLAT_2D = ภาพจาก view2d/ ธีมแฟนตาซีเดิม
+@export var look := HD2DRenderer.Look.DIORAMA_3D
 
 var state := GameState.new()
+var _ui: MainUI
+var _events: TileEvents
 
 
 func _ready() -> void:
@@ -61,8 +63,22 @@ func _ready() -> void:
 	add_child(turns)
 	turns.setup(state, walker, events, piece, ui)
 
+	_ui = ui
+	_events = events
 	state.notify()
 	await _offer_continue(ui, events, piece)
+
+
+## DEBUG: F9 = เข้า Mothership (ฉากยานของช่องปราสาท) ทันที ใช้ได้ตอนรอทอยเท่านั้น
+func _unhandled_input(event: InputEvent) -> void:
+	if event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_F9:
+		if _ui == null or not _ui.controls_enabled():
+			return
+		get_viewport().set_input_as_handled()
+		_ui.set_controls_enabled(false)
+		await _events.visit_mothership(state.player)
+		_ui.set_controls_enabled(true)
+		state.notify()
 
 
 ## มีเซฟอยู่: ถาม Continue / New Game (New Game ลบเซฟเดิมตอนจบวันแรกเอง เพราะเซฟทับ)

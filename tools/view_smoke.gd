@@ -1,10 +1,12 @@
 extends SceneTree
 ## เปิดฉากหลัก + แผนที่ 1/2 จริง เล่นไปหลายเทิร์นแบบอัตโนมัติ แล้วถ่าย screenshot (รันแบบมีหน้าต่าง ไม่ใช่ --headless)
-##   Godot --path . --script res://tools/view_smoke.gd -- <โฟลเดอร์เก็บรูป> [flat | diorama]   (ไม่ใส่ = 2D-HD)
+##   Godot --path . --script res://tools/view_smoke.gd -- <โฟลเดอร์เก็บรูป> [flat | hd2d | diorama]
+##   (ไม่ใส่ = ค่าปกติของแต่ละฉาก: กระดานหลัก = ดาดฟ้ายาน, แผนที่ 1/2 = 2D-HD)
+##   ใส่ main หรือ maps เพิ่ม = ตรวจเฉพาะกระดานหลัก / เฉพาะแผนที่ 1/2 (รันพร้อมกันสองหน้าต่างได้)
 ## ไม่แตะเซฟของผู้เล่น: ฉากหลักทดสอบแค่การเดิน ไม่จบวัน
 
 var _out := "user://view_smoke"
-var _look := HD2DRenderer.Look.HD_2D
+var _look := -1 # HD2DRenderer.Look หรือ -1 = ใช้ค่าปกติของฉาก
 
 
 func _initialize() -> void:
@@ -13,6 +15,8 @@ func _initialize() -> void:
 		_out = args[0]
 	if args.has("flat"):
 		_look = HD2DRenderer.Look.FLAT_2D
+	elif args.has("hd2d"):
+		_look = HD2DRenderer.Look.HD_2D
 	elif args.has("diorama"):
 		_look = HD2DRenderer.Look.DIORAMA_3D
 	DirAccess.make_dir_recursive_absolute(_out)
@@ -30,7 +34,8 @@ func _shot(name: String, wait := 1.2) -> void:
 func _open(path: String) -> Node:
 	var t := Time.get_ticks_msec()
 	var scene: Node = load(path).instantiate()
-	scene.look = _look
+	if _look >= 0:
+		scene.look = _look
 	root.add_child(scene)
 	print("%s ready in %d ms" % [path, Time.get_ticks_msec() - t])
 	return scene
@@ -38,9 +43,12 @@ func _open(path: String) -> Node:
 
 func _run() -> void:
 	await process_frame
-	await _main_board()
-	await _map("res://maps/station/station_map.tscn", "map1")
-	await _map("res://maps/space/space_map.tscn", "map2")
+	var args := OS.get_cmdline_user_args()
+	if not args.has("maps"):
+		await _main_board()
+	if not args.has("main"):
+		await _map("res://maps/station/station_map.tscn", "map1")
+		await _map("res://maps/space/space_map.tscn", "map2")
 	print("VIEW SMOKE DONE")
 	quit()
 
@@ -74,10 +82,17 @@ func _main_board() -> void:
 		ui.set_steps_text("")
 		print("walked to ", player.tile, " ", (_find(main, Board) as Board).type_of(player.tile))
 	await _shot("main_walked")
-	events._piece.place(Vector2i(8, 2))
+	var town: Vector2i = GameData.TOWNS.keys()[1]
+	events._piece.place(town)
 	await _shot("main_town")
-	events.town_freed.emit(Vector2i(8, 2))
+	events.town_freed.emit(town)
 	await _shot("main_town_freed", 0.5)
+	events.visit_mothership(player) # ฉากในยานของช่องปราสาท (ถ่ายรูปแล้วปิดเอง ไม่ต้องเดินออก)
+	await _shot("main_mothership", 2.0)
+	for c in root.get_children():
+		if c is CanvasLayer and c.layer == DerelictVisit.LAYER:
+			c.queue_free()
+	root.disable_3d = false
 	main.queue_free()
 	await process_frame
 
@@ -89,10 +104,10 @@ func _map(path: String, prefix: String) -> void:
 	while game.phase != game.Phase.CHOOSING:
 		await process_frame
 	await _shot(prefix + "_choose")
-	if _look != HD2DRenderer.Look.DIORAMA_3D: # ชี้เมาส์ตรงช่องที่เลือกต้องได้ช่องนั้น
+	if game.look != HD2DRenderer.Look.DIORAMA_3D: # ชี้เมาส์ตรงช่องที่เลือกต้องได้ช่องนั้น
 		var tile: Vector2 = game.view.tile_pos(game.option_list[0])
 		var at: Vector2 = game.view.get_canvas_transform() * tile
-		if _look == HD2DRenderer.Look.HD_2D:
+		if game.look == HD2DRenderer.Look.HD_2D:
 			at = root.get_camera_3d().unproject_position(HD2DRenderer.to_3d(tile, HD2DRenderer.TILE_H))
 		print("pick ok: ", game.view.pick(at, game.option_list) == 0)
 	game._confirm()

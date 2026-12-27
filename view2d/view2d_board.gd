@@ -13,7 +13,7 @@ var _piece: View2DPiece
 
 
 func build(board: Board, rng: RandomNumberGenerator) -> void:
-	var area := Rect2(grid_pos(Vector2(-14, -12)), grid_pos(Vector2(20, 16)) - grid_pos(Vector2(-14, -12)))
+	var area := Rect2(grid_pos(Vector2(-14, -12)), grid_pos(Vector2(31, 21)) - grid_pos(Vector2(-14, -12)))
 	add_grass(area, Color(0.82, 0.92, 0.82), rng)
 	for cell: Vector2i in board.tile_types:
 		var p := cell_pos(cell)
@@ -90,32 +90,32 @@ func _build_scenery(board: Board, rng: RandomNumberGenerator) -> void:
 			blocked.append(Vector2(Board.CASTLE_TILE) + Vector2(x, y))
 
 	# บ้านสองข้างทางขึ้นปราสาท + บ้านที่เมือง
-	for spec in [[Vector2(0.2, -0.85), 0], [Vector2(5.8, -0.85), 0], [Vector2(-2.6, 1.2), 1], [Vector2(8.6, 1.2), 3]]:
+	for spec in [[Vector2(4.2, -0.85), 0], [Vector2(13.6, -0.85), 0], [Vector2(-1.8, 4.2), 1], [Vector2(18.8, 4.2), 3]]:
 		var p := grid_pos(spec[0])
 		add_prop("house", p, spec[1])
 		add_glow(p + Vector2(0, -24), Color(1.0, 0.7, 0.35, 0.3), 100.0)
 		for dx in [-0.6, 0.0, 0.6]:
 			blocked.append(spec[0] + Vector2(dx, 0))
 			blocked.append(spec[0] + Vector2(dx, -0.9))
-	add_label("WEAPONS & ARMOR", grid_pos(Vector2(0.2, -0.85)) + Vector2(0, -86), Color("ffd98a"))
-	add_prop("anvil", grid_pos(Vector2(1.2, -0.75)))
-	blocked.append(Vector2(1.2, -0.75))
-	add_prop("well", grid_pos(Vector2(1.5, 2.3)))
-	blocked.append(Vector2(1.5, 2.2))
-	add_prop("tree", grid_pos(Vector2(4.5, 2.2)))
-	blocked.append(Vector2(4.5, 2.0))
-	for g in [Vector2(5.1, 3.0), Vector2(4.8, 3.15)]:
+	add_label("WEAPONS & ARMOR", grid_pos(Vector2(4.2, -0.85)) + Vector2(0, -86), Color("ffd98a"))
+	add_prop("anvil", grid_pos(Vector2(5.2, -0.75)))
+	blocked.append(Vector2(5.2, -0.75))
+	add_prop("well", grid_pos(Vector2(3.0, 2.8)))
+	blocked.append(Vector2(3.0, 2.7))
+	add_prop("tree", grid_pos(Vector2(9.0, 3.2)))
+	blocked.append(Vector2(9.0, 3.0))
+	for g in [Vector2(14.6, 7.5), Vector2(14.3, 7.65)]:
 		add_prop("barrel", grid_pos(g))
 		blocked.append(g)
-	for g in [Vector2(2.35, -0.6), Vector2(3.65, -0.6), Vector2(-0.65, -0.5), Vector2(6.65, -0.5), Vector2(-0.65, 4.7),
-			Vector2(6.65, 4.7), Vector2(2.35, 4.75), Vector2(3.65, 4.75), Vector2(-1.5, 1.5), Vector2(7.5, 2.7)]:
+	for g in [Vector2(8.35, -0.6), Vector2(9.65, -0.6), Vector2(-0.65, -0.5), Vector2(17.65, -0.5), Vector2(-0.65, 10.7),
+			Vector2(17.65, 10.7), Vector2(5.4, 4.4), Vector2(12.6, 4.4), Vector2(5.4, 5.7), Vector2(12.6, 5.7)]:
 		add_lantern(grid_pos(g))
 		blocked.append(g)
 
 	# พุ่มไม้ หญ้า หิน ใกล้กระดาน / ป่าล้อมรอบด้านนอก
-	for i in 900:
-		var g := Vector2(rng.randf_range(-13.0, 19.0), rng.randf_range(-9.0, 14.0))
-		var outside := not Rect2(-3.6, -4.8, 13.2, 11.6).has_point(g)
+	for i in 1600:
+		var g := Vector2(rng.randf_range(-13.0, 30.0), rng.randf_range(-9.0, 19.0))
+		var outside := not Rect2(-2.6, -4.8, 22.2, 16.6).has_point(g)
 		var gap := 0.75 if outside else 0.55
 		if board.near_tile(g, 0.9) or (outside and (board.near_tile(g + Vector2(0, -0.9), 0.9) or board.near_tile(g + Vector2(0, -1.8), 0.9))) or _near_any(g, blocked, gap):
 			continue

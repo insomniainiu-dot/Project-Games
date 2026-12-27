@@ -1,6 +1,7 @@
 class_name BoardView3D
 extends Node3D
-## ฉาก 3D รุ่นแรกของกระดานหลัก เก็บไว้เทียบ (DECISIONS D-09) เปิดด้วย look = DIORAMA_3D ใน main.tscn
+## ภาพหลักของกระดานหลัก: ดาดฟ้าในยานอวกาศ (DECISIONS D-12) = look DIORAMA_3D ใน main.gd
+## ช่อง = แผ่นเหล็กยกนูน + แผงไฟสีตามชนิดช่อง · ฉากรอบ ๆ อยู่ที่ Scenery · แสง/กล้องอยู่ที่ SceneLighting
 ## ฟังก์ชันชุดเดียวกับ View2DBoard
 
 var _lighting: SceneLighting
@@ -13,19 +14,32 @@ func build(board: Board, rng: RandomNumberGenerator) -> void:
 	_lighting = SceneLighting.new()
 	add_child(_lighting)
 	_lighting.build()
+	var glow_cache := {} # type -> material (ใช้ร่วมกัน ไม่สร้าง 90 อัน)
 	for cell: Vector2i in board.tile_types:
-		# ผสมกับสีหินเดิม ให้สีช่องนุ่มลงแต่ยังแยกชนิดออก
-		var tint := rng.randf_range(0.92, 1.04)
-		var color: Color = Color(0.9, 0.86, 0.8).lerp(GameData.TILE_TYPES[board.type_of(cell)].color, 0.6) * tint
-		color.a = 1.0
-		add_child(MeshFactory.box(Vector3(Board.TILE_SIZE, Board.TILE_TOP, Board.TILE_SIZE),
-			Board.tile_pos(cell) - Vector3(0, Board.TILE_TOP / 2.0, 0), MeshFactory.mat("stone", color)))
+		_add_tile(cell, board.type_of(cell), rng.randf_range(0.9, 1.05), glow_cache)
 	var scenery := Scenery.new()
 	add_child(scenery)
 	scenery.build(board, rng)
 	for cell: Vector2i in GameData.TOWNS:
 		_guards[cell] = make_monster(GameData.TOWNS[cell].guard, Board.tile_pos(cell) + Vector3(0, 0, -0.15))
 		add_child(_guards[cell])
+
+
+## แผ่นพื้นเหล็ก + แผงไฟสีตามชนิดช่องฝังตรงกลาง (tint ย้อมสีเหล็กนิด ๆ ให้ดูไม่ซ้ำกัน)
+func _add_tile(cell: Vector2i, type: String, tint: float, glow_cache: Dictionary) -> void:
+	var type_color: Color = GameData.TILE_TYPES[type].color
+	var plate := Color(0.62, 0.66, 0.7).lerp(type_color, 0.22) * tint
+	plate.a = 1.0
+	var tile := MeshFactory.box(Vector3(Board.TILE_SIZE, Board.TILE_TOP, Board.TILE_SIZE),
+		Board.tile_pos(cell) - Vector3(0, Board.TILE_TOP / 2.0, 0), MeshFactory.ship_mat("metal_plate", plate))
+	add_child(tile)
+	if not glow_cache.has(type):
+		var c := type_color
+		c.a = 1.0
+		glow_cache[type] = MeshFactory.glow_mat(c * 0.6, 0.35)
+	var lamp := MeshFactory.box(Vector3(0.5, 0.012, 0.5), Vector3(0, Board.TILE_TOP / 2.0 + 0.004, 0), glow_cache[type])
+	lamp.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	tile.add_child(lamp)
 
 
 func make_piece() -> Witch:

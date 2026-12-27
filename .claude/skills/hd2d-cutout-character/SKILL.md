@@ -8,21 +8,23 @@ description: Build or extend HD-2D look and anime-style skeletal (cutout, Spine-
 Project: `C:\Users\tone_\Project-Games` (Godot 4.7.2, Forward+, D3D12). Godot exe:
 `C:\Users\tone_\OneDrive\เดสก์ท็อป\Godot_v4.7.2-stable_win64.exe`.
 
-Don't copy characters, art or levels from existing games. When the user sends a reference (for example a video of another game), copy the *technique*: how it moves, the camera work, the effects. Design the character itself from scratch. Theme is fantasy dungeon crawler (see `docs/GLOSSARY.md` and `docs/ART_DIRECTION.md`). Note any sci-fi leftovers in the art.
+Don't copy characters, art or levels from existing games. When the user sends a reference (for example a video of another game), copy the *technique*: how it moves, the camera work, the effects. Design the character itself from scratch. Theme is sci-fi space (see `docs/GLOSSARY.md`, `docs/ART_DIRECTION.md` and `docs/SHIP_INTERIOR.md`). Note any fantasy leftovers in the art.
 
 ## Existing building blocks (reuse, don't rebuild)
 
 | File | What it gives |
 |---|---|
-| `world/scene_lighting.gd` (`SceneLighting`) | WorldEnvironment (AgX, glow, SSAO/SSIL, volumetric fog), sun, Camera3D with tilt-shift DoF, post-fx shader (warm/cool tint, vignette, grain), grass ground. `build()`, `follow(node)`. The camera follows `target.position + CAMERA_OFFSET`. |
-| `world/mesh_factory.gd` (`MeshFactory`) | `mat(texture, tint)` makes pixel triplanar materials from `textures/{grass,stone,wall,wood,roof}.png`. `glow_mat(color, energy)` (energy above 1 picks up Glow). `box()` and `cylinder()`. |
-| `world/scenery.gd` (`Scenery`) | Prop helpers you can call from outside: `_house`, `_lantern`, `_tree`, `_well`, `_bush` (needs `_rng` set first), `_build_motes()`. |
-| `world/hd2d_renderer.gd` (`HD2DRenderer`) | The look the game ships with (`look = HD_2D`). Mirrors a hidden `View2DScene` (`view2d/`) into 3D: ground shader, box tiles, standing pixel sprites, real lights, fog and tilt-shift. Add props in `view2d/`; tune light and fog in `MOODS`. |
+| `world/scene_lighting.gd` (`SceneLighting`) | WorldEnvironment (AgX, glow, SSAO/SSIL, volumetric fog), sun, Camera3D with tilt-shift DoF, post-fx shader (cool ship tint, vignette, grain), metal deck ground. `build()`, `follow(node)`. The camera follows `target.position + CAMERA_OFFSET`. |
+| `world/mesh_factory.gd` (`MeshFactory`) | `mat(texture, tint)` makes pixel triplanar materials from `textures/{grass,stone,wall,wood,roof}.png`. `ship_mat(texture, tint, metallic)` does the same for the ship textures in `art/placeholder/`. `glow_mat(color, energy)` (energy above 1 picks up Glow). `box()` and `cylinder()`. |
+| `world/scenery.gd` (`Scenery`) | The ship deck around the main board. Prop helpers you can call from outside: `_reactor`, `_console_bank`, `_tanks`, `_holo_table`, `_crate_stack`, `_bollard`, `_clutter`, `_build_motes()`. Set `_rng` and call `load_materials()` first (see `tools/art_lab.gd`). |
+| `world/board_view_3d.gd` (`BoardView3D`) | The main board as shipped: metal tiles with a colored light per tile type, `Scenery`, `SceneLighting`, town guards and direction markers. |
+| `world/hd2d_renderer.gd` (`HD2DRenderer`) | The look of maps 1/2 (`look = HD_2D`). Mirrors a hidden `View2DScene` (`view2d/`) into 3D: ground shader, box tiles, standing pixel sprites, real lights, fog and tilt-shift. Add props in `view2d/`; tune light and fog in `MOODS`. |
+| `scenes/levels/derelict_corridor.tscn` | Walkable ship level (Mothership / derelict). Separate pipeline with its own sprite-sheet player and camera. Don't mix it with the cutout rig; see `docs/SHIP_INTERIOR.md`. |
 | `witch.gd` (`Witch`) | Classic sprite-sheet `Sprite3D` billboard character with breathing and blinking. |
 | `world/cutout/cutout_rig.gd` (`CutoutRig`) | Skeletal 2D rig. Bones are Node2D and parts are Polygon2D (placeholder art, z order set by absolute `z_index`). Includes 2-bone leg IK, verlet scarf and coat chains, a sword smear trail, procedural idle and run, `to_pose()` tweens, and `make_pose()`. |
 | `world/cutout/cutout_character.gd` (`CutoutCharacter`) | Puts the rig in the 3D world: SubViewport (HDR 2D) → billboard quad with a custom shader. Has `move()`, `attack()` (3-hit combo), `finisher(target)`, and a `cue(name, strength)` signal. |
 | `tools/art_lab.tscn` | Look-tuning sandbox: live sliders for env/DoF/vignette, `Print values`, 4 weapon-tier glows, gem VFX bursts. |
-| `tools/dock_lab.tscn` | Finisher director in the old sci-fi "Dock 07" scene (reuse the technique, not the theme): FOV zoom, letterbox, speed lines, hitstop, slow-mo, cut-in, flash, shockwave, damage numbers. |
+| `tools/dock_lab.tscn` | Sci-fi "Dock 07" scene and finisher director: FOV zoom, letterbox, speed lines, hitstop, slow-mo, cut-in, flash, shockwave, damage numbers. |
 
 ## How the cutout character works
 
@@ -73,4 +75,4 @@ Then Read the PNGs and look at them. Run windowed, not `--headless`, or screensh
 
 - Placeholder polygon art. Real art means painted parts per bone.
 - Blade arcs below the feet sink into the floor (the quad intersects the ground).
-- The theme is still mixed: `dock_lab` and its character are leftovers from the old sci-fi theme.
+- The theme is still mixed: maps 1/2 and the 2D view of the main board are fantasy, and the Skeleton / Goblin sprites are still used for monsters.

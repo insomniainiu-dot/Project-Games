@@ -25,7 +25,7 @@ func setup(state: GameState, board: Board, piece: Node, dialogs: Dialogs, shops:
 func land(player: PlayerStats) -> void:
 	match _board.type_of(player.tile):
 		"castle":
-			await _visit_castle(player)
+			await visit_mothership(player)
 		"town":
 			await _visit_town(player, player.tile)
 		"shop":
@@ -48,6 +48,8 @@ func land(player: PlayerStats) -> void:
 			await _dialogs.message("Gold tile! You found %d Gold." % amount)
 		"event":
 			await run_event(player)
+		"derelict":
+			await _visit_derelict(player)
 		"trap":
 			if randf() < 0.5:
 				var lost := roundi(player.gold * 0.15)
@@ -58,6 +60,31 @@ func land(player: PlayerStats) -> void:
 				player.hp = maxi(1, player.hp - dmg)
 				await _dialogs.message("Trap! Falling rocks hit you for %d damage." % dmg)
 	_state.notify()
+
+
+# ================================================================ ยานร้าง (ฉาก HD-2D scenes/levels/derelict_corridor.tscn)
+## ช่องปราสาท = Mothership: เข้าฉากยาน เดินไปคอนโซลกลางห้องเพื่อเปิดเมนูปราสาท ออก airlock = กลับกระดาน
+## (F9 ใน main.gd เรียกตรงนี้เป็นทางลัด debug)
+func visit_mothership(player: PlayerStats) -> void:
+	await DerelictVisit.run(self, "mothership", func(): await _visit_castle(player))
+	_state.notify()
+
+
+## ยานร้างให้เก็บของ (ยังไม่ได้วางบนกระดาน: ใส่ "derelict" ใน GameData.SPECIAL_TILES เพื่อใช้)
+func _visit_derelict(player: PlayerStats) -> void:
+	var pick := await _dialogs.choose("A derelict ship drifts beside the road.\nIts emergency beacon still blinks red.", ["Board the derelict", "Leave it"])
+	if pick != 0:
+		return
+	var salvaged: bool = await DerelictVisit.run(self)
+	if not salvaged:
+		await _dialogs.message("You leave the derelict empty-handed.")
+		return
+	var gold := roundi(randi_range(40, 80) * player.gold_mult())
+	player.gold += gold
+	var lines := ["You salvaged a data core worth %d Gold." % gold]
+	if randf() < 0.4 and player.add_item("Big Medkit"):
+		lines.append("You also found a Big Medkit in a locker.")
+	await _dialogs.message("\n".join(lines))
 
 
 # ================================================================ อีเวนต์ (EventData / EventRunner)
@@ -257,7 +284,7 @@ func _visit_castle(player: PlayerStats) -> void:
 	while true:
 		var cost := player.reset_cost()
 		var reset_label := "Reset Passive Tree (%s)" % ("free" if cost == 0 else "%d Gold" % cost)
-		var pick := await _dialogs.choose("Welcome home to the castle.", ["Rest (full HP)", "Change Job", reset_label, "Leave"])
+		var pick := await _dialogs.choose("MOTHERSHIP COMMAND CONSOLE\nWelcome home, Commander.", ["Rest (full HP)", "Change Job", reset_label, "Leave"])
 		match pick:
 			0:
 				player.hp = player.max_hp()

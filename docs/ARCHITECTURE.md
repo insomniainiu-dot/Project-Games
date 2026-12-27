@@ -25,7 +25,7 @@ Engine: **Godot 4.7.x, GDScript (typed)**, renderer Forward+ (D3D12 บน Windo
 4. Engine ที่ดีอยู่แล้วให้ดูเป็นแบบอย่าง: `combat/cc_battle.gd` และ `dice_duel/dd_battle.gd` (pure, seed ได้, มี event log, replay ได้)
 
 ### สถานะตอนนี้ (หนี้เทคนิคที่รู้แล้ว)
-- แยกแล้ว: `Board`, `StationBoard`, `SpaceBoard` มีแต่ผัง/กติกา · ภาพอยู่ใน `View2DBoard`/`View2DMap` ซึ่ง `HD2DRenderer` อ่านไปแสดงเป็น 2D-HD (ที่ใช้อยู่) · ฉาก 3D รุ่นแรก `BoardView3D`/`MapView3D` มีฟังก์ชันชุดเดียวกัน — เพิ่มฟังก์ชันที่เกมเรียกให้ฝั่งหนึ่งต้องเพิ่มอีกฝั่งด้วย · ที่เหลือ: ฟังก์ชันแปลงพิกัด 3D (`tile_pos`, `world_pos`) ยังอยู่ในไฟล์กระดาน และ `station_game.gd`/`space_game.gd` ยังรวมกติกากับ UI
+- แยกแล้ว: `Board`, `StationBoard`, `SpaceBoard` มีแต่ผัง/กติกา · ภาพกระดานหลักที่ใช้อยู่คือ `BoardView3D` (ดาดฟ้ายาน: `Scenery` + `SceneLighting`) · ภาพแผนที่ 1/2 คือ `View2DMap` ซึ่ง `HD2DRenderer` อ่านไปแสดงเป็น 2D-HD · อีกแบบของแต่ละฉาก (`View2DBoard`, `MapView3D`) มีฟังก์ชันชุดเดียวกัน — เพิ่มฟังก์ชันที่เกมเรียกให้ฝั่งหนึ่งต้องเพิ่มอีกฝั่งด้วย · ที่เหลือ: ฟังก์ชันแปลงพิกัด 3D (`tile_pos`, `world_pos`) ยังอยู่ในไฟล์กระดาน และ `station_game.gd`/`space_game.gd` ยังรวมกติกากับ UI
 - `TurnManager`, `TileEvents`, `BoardWalker` ใช้ interface "piece" แล้ว (ข้อ 4.3) · ภาพฟัง signal `TileEvents.town_freed`, `BoardWalker.choice_started / choice_ended`
 - `GameState` มีผู้เล่นคนเดียว → `MatchState` หลายคน (งาน `core`)
 - `game_data.gd` ใหญ่และทุก lane แตะ → แตกเป็น `game/data/<domain>_data.gd`
@@ -39,7 +39,7 @@ game/
   core/                    MatchState, PlayerState, RNG, signal bus (core)
   data/                    ตารางข้อมูลแยกตามระบบ (แต่ละ lane เป็นเจ้าของไฟล์ของตัวเอง)
   match/                   ลำดับเทิร์นหลายคน, สัปดาห์, อันดับ, จบเกม (board)
-  economy/                 เมือง, ลงทุน, net worth (econ)
+  economy/                 อาณานิคม, ลงทุน, net worth (econ)
   events/                  handler ของช่องใหม่ ๆ (events)
   progression/             อาชีพ, job level, เปลี่ยนอาชีพ (prog)
   ai/                      CPU บนกระดาน (ai)
@@ -48,7 +48,9 @@ board/                     ผังกระดาน + การเดิน (
 combat/  dice_duel/        การต่อสู้ (combat)
 ui/                        หน้าจอ (ui)
 view2d/                    ฉากและสไปรต์ 2D ต้นทางของทุกโหมด (art)
-world/                     ตัวแสดงผล 2D-HD (hd2d_renderer.gd) / แล็บ HD-2D (art)
+world/                     ดาดฟ้ายาน (board_view_3d, scenery, scene_lighting) + ตัวแสดงผล 2D-HD (hd2d_renderer) (art)
+scenes/ scripts/ shaders/ ฉากในยานที่เดินได้: Mothership / ยานร้าง (art) — ดู SHIP_INTERIOR.md
+art/                       เท็กซ์เจอร์ placeholder + วัสดุของยาน (art)
 characters/ monsters/ textures/ assets/   ไฟล์ภาพ (art)
 tests/                     test headless (lane ตามระบบ)
 tools/                     simulation, แล็บ, smoke test
@@ -67,7 +69,7 @@ docs/                      เอกสาร (docs) · docs/sessions/ (ทุ�
   var day: int
   var week: int
   var weeks_total: int
-  var towns: Dictionary       # Vector2i -> {owner:int(-1=ไม่มี), level:int, guard:String}
+  var colonies: Dictionary    # Vector2i -> {owner:int(-1=ไม่มี), level:int, guard:String}
   var rng: RandomNumberGenerator
   signal changed
   ```
@@ -86,7 +88,7 @@ docs/                      เอกสาร (docs) · docs/sessions/ (ทุ�
 
 ### 4.2 ผลของช่อง (`events` เป็นศูนย์กลาง)
 - เป้าหมาย: registry — `TileEvents.register(tile_type: String, handler: Callable)` โดย handler เป็น `func(player: PlayerStats, cell: Vector2i) -> void` (coroutine ได้)
-- ระบบใหม่ (เช่น `chapel`, `warp`, `locked_chest`) ลงทะเบียน handler จากไฟล์ใน lane ตัวเอง → ไม่ต้องแก้ `match` ใน `tile_events.gd`
+- ระบบใหม่ (เช่น `medbay`, `warp`, `pod`) ลงทะเบียน handler จากไฟล์ใน lane ตัวเอง → ไม่ต้องแก้ `match` ใน `tile_events.gd`
 - ก่อนมี registry: ขอผ่าน Requests ให้ `events` เพิ่ม hook
 
 ### 4.3 ตัวหมาก (piece) บนกระดาน (`board`/`events` ⇄ `art`)
@@ -125,5 +127,5 @@ func place(cell: Vector2i) -> void                       # ย้ายไปช
 - ระบบที่มีตัวเลขสมดุล ต้องมี simulation ใน `tools/` (แบบ `cc_simulate.gd`)
 - ตั้ง seed ทุก test ให้ผลซ้ำได้
 - ก่อน PR: รัน test ของ lane ตัวเอง · ถ้าแตะสัญญาข้อ 4 → รัน test ทั้งหมด
-- ฉากกระดาน: `tools/view_smoke.gd` เปิดฉากหลัก + แผนที่ 1/2 เดินจริงแล้วถ่ายรูป (ใส่ `flat` หรือ `diorama` ต่อท้ายเพื่อตรวจโหมดอื่น)
+- ฉากกระดาน: `tools/view_smoke.gd` เปิดฉากหลัก + แผนที่ 1/2 เดินจริงแล้วถ่ายรูป (ไม่ใส่โหมด = ค่าปกติของแต่ละฉาก · ใส่ `flat` / `hd2d` / `diorama` เพื่อบังคับโหมด · ใส่ `main` / `maps` เพื่อตรวจเฉพาะบางฉาก)
 - งานภาพ: ใช้ screenshot loop (`-- shot=<path>`) ตาม skill `hd2d-cutout-character` แล้วเปิดดูรูปจริง

@@ -1,6 +1,6 @@
 class_name SceneLighting
 extends Node3D
-## แสง / กล้อง / หมอก / DOF / post-process ของฉากกระดานแบบ HD-2D + พื้นหญ้า
+## แสง / กล้อง / หมอก / DOF / post-process ของฉากกระดานแบบ HD-2D + พื้นดาดฟ้ายาน
 ## (ชื่อคลาสไม่ใช้ WorldEnvironment เพราะชนกับคลาสของ Godot)
 ##   var lighting := SceneLighting.new(); add_child(lighting); lighting.build()
 ##   lighting.follow(witch)  # กล้องตามตัวละคร
@@ -33,10 +33,10 @@ func _process(delta: float) -> void:
 func _build_environment() -> void:
 	var env := Environment.new()
 	env.background_mode = Environment.BG_COLOR
-	env.background_color = Color(0.1, 0.09, 0.11)
+	env.background_color = Color(0.02, 0.03, 0.04)
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	env.ambient_light_color = Color(0.5, 0.55, 0.7)
-	env.ambient_light_energy = 0.45
+	env.ambient_light_color = Color(0.45, 0.6, 0.7) # ในยาน: แสงรวมโทนฟ้าเย็น
+	env.ambient_light_energy = 0.5
 	env.tonemap_mode = Environment.TONE_MAPPER_AGX # สีนุ่มแบบภาพยนตร์ ไฮไลต์ไม่แตก
 	env.tonemap_exposure = 1.15
 	env.glow_enabled = true # ไฟตะเกียง/หน้าต่างเรืองแสง ฟุ้งเป็นวง
@@ -52,13 +52,13 @@ func _build_environment() -> void:
 	env.ssao_intensity = 2.2
 	env.ssil_enabled = true # แสงสะท้อนสีจากพื้นผิวข้าง ๆ
 	env.fog_enabled = true
-	env.fog_light_color = Color(0.55, 0.45, 0.36)
-	env.fog_density = 0.01
-	# หมอกปริมาตร: ทำให้เห็นลำแสงแดดลอดเงา และไฟตะเกียงเป็นวงฟุ้ง
+	env.fog_light_color = Color(0.12, 0.18, 0.22)
+	env.fog_density = 0.012
+	# หมอกปริมาตร: ไฟเพดาน/ไฟพื้น/ไฟฉุกเฉินเป็นวงฟุ้งในอากาศยาน
 	env.volumetric_fog_enabled = true
-	env.volumetric_fog_density = 0.022
-	env.volumetric_fog_albedo = Color(0.95, 0.9, 0.82)
-	env.volumetric_fog_anisotropy = 0.6
+	env.volumetric_fog_density = 0.02
+	env.volumetric_fog_albedo = Color(0.7, 0.85, 0.9)
+	env.volumetric_fog_anisotropy = 0.35
 	env.volumetric_fog_length = 40.0
 	env.volumetric_fog_ambient_inject = 0.15
 	env.adjustment_enabled = true
@@ -68,16 +68,16 @@ func _build_environment() -> void:
 	world_env.environment = env
 	add_child(world_env)
 
-	# แสงแดดยามเย็น สีอุ่น เงานุ่ม
+	# ไฟเพดานยาน (แทนแดด): ขาวอมฟ้า ส่องลงชัน เงานุ่ม ให้ตัวละคร/ของมีเงาแบบ HD-2D
 	var sun := DirectionalLight3D.new()
-	sun.light_color = Color(1.0, 0.8, 0.58)
-	sun.light_energy = 1.25
-	sun.light_angular_distance = 1.2 # เงาขอบนุ่ม (ยิ่งไกลวัตถุยิ่งเบลอ)
-	sun.light_volumetric_fog_energy = 1.6
+	sun.light_color = Color(0.78, 0.9, 1.0)
+	sun.light_energy = 0.75
+	sun.light_angular_distance = 1.5 # เงาขอบนุ่ม (ยิ่งไกลวัตถุยิ่งเบลอ)
+	sun.light_volumetric_fog_energy = 0.6
 	sun.shadow_enabled = true
 	sun.shadow_blur = 1.5
 	sun.directional_shadow_max_distance = 30.0
-	sun.rotation_degrees = Vector3(-40, -35, 0)
+	sun.rotation_degrees = Vector3(-62, -25, 0)
 	add_child(sun)
 
 	# กล้องเอียงมองลง + เลนส์แคบ = ดูเหมือนโมเดลจิ๋ว (ตามตัวละครใน _process)
@@ -102,9 +102,10 @@ func _build_environment() -> void:
 func _build_ground() -> void:
 	var ground := MeshInstance3D.new()
 	var plane := PlaneMesh.new()
-	plane.size = Vector2(60, 60)
+	plane.size = Vector2(90, 70)
 	ground.mesh = plane
-	ground.material_override = MeshFactory.mat("grass")
+	# พื้นดาดฟ้ายาน: แผ่นเหล็กสีเข้ม (ช่องเดินยกนูนขึ้นมาจากพื้นนี้)
+	ground.material_override = MeshFactory.ship_mat("metal_plate", Color(0.36, 0.4, 0.44), 0.5)
 	add_child(ground)
 
 
@@ -127,8 +128,8 @@ func _build_post_fx() -> void:
 const POST_FX_SHADER := """
 shader_type canvas_item;
 uniform sampler2D screen_tex : hint_screen_texture, filter_linear;
-uniform vec3 shadow_tint = vec3(0.9, 0.95, 1.1);   // เงาอมฟ้า
-uniform vec3 light_tint = vec3(1.07, 1.0, 0.88);   // ส่วนสว่างอมส้ม
+uniform vec3 shadow_tint = vec3(0.86, 0.97, 1.08);  // เงาอมฟ้าเขียว (ในยาน)
+uniform vec3 light_tint = vec3(1.02, 1.0, 0.96);    // ส่วนสว่างเกือบขาว
 uniform float vignette = 0.55;
 uniform float grain = 0.018;
 
