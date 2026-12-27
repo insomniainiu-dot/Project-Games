@@ -19,6 +19,11 @@ func setup(board: Board, ui: MainUI) -> void:
 	_ui = ui
 
 
+## ย้ายด่าน: เดินบนกระดานใหม่
+func set_board(board: Board) -> void:
+	_board = board
+
+
 func walk(player: PlayerStats, piece: Node, steps: int) -> void:
 	var first_step := true
 	for i in steps:

@@ -132,6 +132,7 @@ uniform vec3 shadow_tint = vec3(0.86, 0.97, 1.08);  // เงาอมฟ้า�
 uniform vec3 light_tint = vec3(1.02, 1.0, 0.96);    // ส่วนสว่างเกือบขาว
 uniform float vignette = 0.55;
 uniform float grain = 0.018;
+uniform float punch = 0.0; // เพิ่มน้ำหนักมืด-สว่างแบบ Octopath
 
 float hash(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
 
@@ -139,6 +140,7 @@ void fragment() {
 	vec3 c = texture(screen_tex, SCREEN_UV).rgb;
 	float l = dot(c, vec3(0.299, 0.587, 0.114));
 	c *= mix(shadow_tint, light_tint, smoothstep(0.15, 0.75, l));
+	c = mix(c, c * c * (3.0 - 2.0 * c), punch);
 	vec2 d = SCREEN_UV - 0.5;
 	d.y *= 1.25; // มืดบน-ล่างมากกว่าซ้าย-ขวานิดนึง
 	c *= 1.0 - vignette * smoothstep(0.3, 0.85, length(d));

@@ -2,16 +2,16 @@ class_name MapBattle
 ## การต่อสู้ในแผนที่ 1/2: ใช้ระบบช่องเช็ค (หน้าจอที่แสดง stats) ตัวเดียวกับกระดานหลัก
 
 const LOSE_GOLD_RATIO := 0.3 # แพ้ = เสียเงินเท่านี้ และ HP เหลือครึ่ง
+const PLACE := "ship:garden" # ฉากหลังตอนสู้: มีต้นไม้ ใกล้เคียงป่าที่สุดที่มีตอนนี้ (ดู BattleStage)
 
 
 ## สู้จนจบ แจกรางวัล/บทลงโทษ แล้วคืนผล "win" / "lose" / "run"
 static func run(parent: Node, dialogs: Dialogs, player: Dictionary, monster: String) -> String:
 	var stats: PlayerStats = player.stats
-	var portraits := CCBridge.portraits(monster)
-	portraits[0].tint = player.color
 	var ui := CCBattleUI.new()
+	ui.place = PLACE
 	parent.add_child(ui)
-	var final: Dictionary = await ui.start(CCBridge.config(stats, monster, randi()), portraits)
+	var final: Dictionary = await ui.start(CCBridge.config(stats, monster, randi()))
 	ui.queue_free()
 	CCBridge.apply_result(stats, final)
 	match final.result:

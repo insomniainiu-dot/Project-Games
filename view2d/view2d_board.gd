@@ -24,7 +24,7 @@ func build(board: Board, rng: RandomNumberGenerator) -> void:
 		var type := board.type_of(cell)
 		add_tile(p, View2DArt.tile(type, View2DArt.TILE_COLORS[type]))
 	_build_scenery(board, rng)
-	for cell: Vector2i in GameData.TOWNS:
+	for cell in GameData.stage_towns(board.stage):
 		var town: Dictionary = GameData.TOWNS[cell]
 		_guards[cell] = add_monster(town.guard, cell_pos(cell) + Vector2(0, -24))
 		add_label(town.name, cell_pos(cell) + Vector2(0, 44), Color("ffe2a8"))

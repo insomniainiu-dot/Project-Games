@@ -210,7 +210,7 @@ func add_piece(index: int, color: Color, tile: int) -> Witch:
 	var piece := Witch.new()
 	add_child(piece)
 	piece.use_hd2d_walk()
-	piece.sprite.modulate = color
+	piece.set_tint(color)
 	place_piece(piece, index, tile)
 	return piece
 

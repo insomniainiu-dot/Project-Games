@@ -31,8 +31,10 @@ var ally_turns := 0 # สัตว์พันธมิตรจากอีเ�
 var debts: Array = [] # หนี้ Syndicate: [{"amount": เงินที่ต้องคืน, "turns": เทิร์นที่เหลือ}]
 var pending_scrip := 0 # Scrip ที่ได้คืนตอนผ่านอีเวนต์ถัดไป (อีเวนต์ 13 D-F)
 var recent_events: Array[String] = [] # อีเวนต์ล่าสุด กันสุ่มซ้ำ
+var hall := {} # กิจกรรมในโถงยานแม่ที่ทำไปวันนี้: ชื่อ -> [วัน, จำนวนครั้ง] (HomeServices)
 
 # ตำแหน่งบนกระดาน (เก็บที่ผู้เล่นแต่ละคน เผื่อมีหลายผู้เล่นใน Phase 2)
+var stage := GameData.START_STAGE # ด่านที่อยู่ตอนนี้ (GameData.STAGES) — tile / trail เป็นพิกัดของด่านนี้
 var tile: Vector2i = Board.CASTLE_TILE
 var came_from: Vector2i = Board.NO_TILE # ช่องก่อนหน้า กันเดินย้อนกลับ
 
@@ -430,6 +432,19 @@ func barred_from(town_faction: String) -> bool:
 	return false
 
 
+## ไปยืนที่จุดเริ่มของด่าน (ย้ายด่าน / แพ้แล้วถูกส่งกลับ) ทางเดิมใช้ถอยไม่ได้แล้ว
+func go_to_start(to_stage := stage) -> void:
+	stage = to_stage
+	tile = Board.start_tile(stage)
+	came_from = Board.NO_TILE
+	trail.clear()
+
+
+## เมืองของด่านนี้ที่ปลดปล่อยแล้วกี่เมือง
+func freed_in(of_stage: String) -> int:
+	return GameData.stage_towns(of_stage).filter(func(c): return towns.has(c)).size()
+
+
 ## จำช่องที่เดินผ่าน (BoardWalker เรียกทุกก้าว)
 func remember_step(cell: Vector2i) -> void:
 	trail.append(cell)
@@ -459,11 +474,11 @@ func to_dict() -> Dictionary:
 		"items": items.duplicate(), "weapon": weapon, "armor": armor, "accessory": accessory,
 		"gear": gear.duplicate(), "gems": gems.duplicate(), "gem_bag": gem_bag.duplicate(),
 		"towns": town_list, "trees": trees.duplicate(true),
-		"tile": [tile.x, tile.y], "came_from": [came_from.x, came_from.y],
+		"stage": stage, "tile": [tile.x, tile.y], "came_from": [came_from.x, came_from.y],
 		"karma": karma, "syndicate": syndicate, "renown": renown, "scrip": scrip, "fatigue": fatigue,
 		"skip_turns": skip_turns, "trail": trail.map(func(c): return [c.x, c.y]), "coupons": coupons.duplicate(),
 		"recent_events": recent_events.duplicate(), "ally_turns": ally_turns, "debts": debts.duplicate(true),
-		"pending_scrip": pending_scrip}
+		"pending_scrip": pending_scrip, "hall": hall.duplicate(true)}
 
 
 ## เขียนทับค่าด้วยข้อมูลเซฟ (ค่าที่ไม่มีในเซฟคงเดิม)
@@ -489,6 +504,9 @@ func from_dict(d: Dictionary) -> void:
 	var tr: Dictionary = d.get("trees", {})
 	for j in tr:
 		trees[j] = Array(tr[j])
+	stage = d.get("stage", GameData.START_STAGE) # เซฟก่อน v4 ไม่มี = ด่านทะเลทราย
+	if not GameData.STAGES.has(stage):
+		stage = GameData.START_STAGE
 	if d.has("tile"):
 		tile = Vector2i(int(d.tile[0]), int(d.tile[1]))
 	if d.has("came_from"):
@@ -513,6 +531,10 @@ func from_dict(d: Dictionary) -> void:
 	for dbt in d.get("debts", []):
 		debts.append({"amount": int(dbt.amount), "turns": int(dbt.turns)})
 	pending_scrip = int(d.get("pending_scrip", pending_scrip))
+	hall = {}
+	var used: Dictionary = d.get("hall", {})
+	for k in used:
+		hall[k] = [int(used[k][0]), int(used[k][1])]
 	_recalc_base()
 	hp = clampi(int(d.get("hp", hp)), 1, max_hp())
 

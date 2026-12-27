@@ -1,7 +1,7 @@
 class_name DerelictVisit
 extends RefCounted
 ## เปิดฉากยาน (HD-2D) ทับเกมกระดาน แล้วรอจนผู้เล่นเดินออก airlock
-##   await DerelictVisit.run(self, "mothership", func(): await _castle_menu(player))
+##   (ยานแม่ย้ายไป game/mothership_visit.gd แล้ว โหมด "mothership" ในไฟล์นี้ไม่ได้ใช้ในเกม)
 ##   var salvaged: bool = await DerelictVisit.run(self, "derelict")
 ## on_console (async Callable) ถูกเรียกเมื่อผู้เล่นเดินถึงคอนโซลกลางห้อง (โหมด mothership)
 ## ฉากรันใน SubViewport ที่มี World3D ของตัวเอง -> แสง/Environment/ฟิสิกส์ ไม่ปนกับกระดาน

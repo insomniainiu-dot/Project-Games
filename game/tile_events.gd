@@ -11,6 +11,8 @@ var _board: Board
 var _piece: Node
 var _dialogs: Dialogs
 var _shops: Shops
+var _home: HomeServices
+var passive_window: PassiveWindow # main.gd ใส่ให้ (เปิดจากลูกกลมในโถงยานแม่)
 
 
 func setup(state: GameState, board: Board, piece: Node, dialogs: Dialogs, shops: Shops) -> void:
@@ -19,13 +21,23 @@ func setup(state: GameState, board: Board, piece: Node, dialogs: Dialogs, shops:
 	_piece = piece
 	_dialogs = dialogs
 	_shops = shops
+	_home = HomeServices.new(state, dialogs)
+
+
+## ย้ายด่าน: ใช้กระดานใหม่ (ภาพของด่านสร้างใหม่ใน main.gd)
+func set_board(board: Board, piece: Node) -> void:
+	_board = board
+	_piece = piece
 
 
 # ================================================================ หยุดบนช่อง
 func land(player: PlayerStats) -> void:
 	match _board.type_of(player.tile):
 		"castle":
-			await visit_mothership(player)
+			if player.stage == "ship": # อยู่ในยานแล้ว: คอนโซลอยู่ตรงนี้เลย
+				await _visit_castle(player)
+			else:
+				await visit_mothership(player)
 		"town":
 			await _visit_town(player, player.tile)
 		"shop":
@@ -33,8 +45,8 @@ func land(player: PlayerStats) -> void:
 		"smithy":
 			await _shops.visit_smithy(player)
 		"battle":
-			var id: String = GameData.WILD_MONSTERS[randi() % GameData.WILD_MONSTERS.size()]
-			await fight(player, id)
+			var wild: Array = GameData.STAGES[player.stage].wild
+			await fight(player, wild[randi() % wild.size()])
 		"item":
 			var item: String = ["Medkit", "Medkit", "Big Medkit", "Smoke Bomb"][randi() % 4]
 			if player.add_item(item):
@@ -58,19 +70,39 @@ func land(player: PlayerStats) -> void:
 			else:
 				var dmg := randi_range(4, 9)
 				player.hp = maxi(1, player.hp - dmg)
-				await _dialogs.message("Trap! Falling rocks hit you for %d damage." % dmg)
+				await _dialogs.message("Trap! %s for %d damage." % [GameData.STAGES[player.stage].trap, dmg])
 	_state.notify()
 
 
-# ================================================================ ยานร้าง (ฉาก HD-2D scenes/levels/derelict_corridor.tscn)
-## ช่องปราสาท = Mothership: เข้าฉากยาน เดินไปคอนโซลกลางห้องเพื่อเปิดเมนูปราสาท ออก airlock = กลับกระดาน
+# ================================================================ ยานแม่ / ยานร้าง
+## ช่องปราสาท = Mothership: เดินในโถงยาน ใช้จุดต่าง ๆ ในห้อง ออกทางประตูกลาง = กลับกระดาน (game/mothership_visit.gd)
 ## (F9 ใน main.gd เรียกตรงนี้เป็นทางลัด debug)
 func visit_mothership(player: PlayerStats) -> void:
-	await DerelictVisit.run(self, "mothership", func(): await _visit_castle(player))
+	var visit := MothershipVisit.new()
+	get_tree().root.add_child(visit)
+	var windows := {}
+	if _shops != null and _shops.equip_window != null:
+		windows.equip = _shops.equip_window
+	if passive_window != null:
+		windows.passive = passive_window
+	await visit.run(player, _state, _dialogs, _home, _spar, windows)
 	_state.notify()
 
 
-## ยานร้างให้เก็บของ (ยังไม่ได้วางบนกระดาน: ใส่ "derelict" ใน GameData.SPECIAL_TILES เพื่อใช้)
+## ห้องจำลองในโถงยาน: สู้เต็มระบบแต่ไม่มีผลกับตัวจริง (HP / ไอเทม / เงิน / Karma ไม่เปลี่ยน)
+func _spar(player: PlayerStats, monster_id: String) -> String:
+	var ui := CCBattleUI.new()
+	ui.place = "ship:sim"
+	add_child(ui)
+	var cfg := CCBridge.config(player, monster_id, randi())
+	cfg.hero.hp = player.max_hp()
+	var final: Dictionary = await ui.start(cfg)
+	ui.queue_free()
+	await get_tree().process_frame
+	return final.result
+
+
+## ยานร้างให้เก็บของ ฉาก scenes/levels/derelict_corridor.tscn (ยังไม่ได้วางบนกระดาน: ใส่ "derelict" ใน GameData.SPECIAL_TILES เพื่อใช้)
 func _visit_derelict(player: PlayerStats) -> void:
 	var pick := await _dialogs.choose("A derelict ship drifts beside the road.\nIts emergency beacon still blinks red.", ["Board the derelict", "Leave it"])
 	if pick != 0:
@@ -163,8 +195,9 @@ func fight(player: PlayerStats, monster_id: String, ev := {}) -> String:
 		if switched != "":
 			await _dialogs.message("The mark on your gear pulls at you... Karma %+d.\nYou are now with the %s!" % [drift, EventData.FACTION_NAMES[switched]])
 	var ui := CCBattleUI.new()
+	ui.place = BattleStage.place_for(player.stage, player.tile)
 	add_child(ui)
-	var final: Dictionary = await ui.start(CCBridge.config(player, monster_id, randi(), ev.get("opts", {})), CCBridge.portraits(monster_id))
+	var final: Dictionary = await ui.start(CCBridge.config(player, monster_id, randi(), ev.get("opts", {})))
 	ui.queue_free()
 	CCBridge.apply_result(player, final)
 	player.fatigue = 0 # Fatigue ใช้ไปกับการต่อสู้ครั้งนี้แล้ว
@@ -271,50 +304,22 @@ func _defeated(player: PlayerStats) -> void:
 	var lost := roundi(player.gold * 0.3)
 	player.gold -= lost
 	player.hp = maxi(1, int(player.max_hp() / 2.0))
-	player.tile = Board.CASTLE_TILE
-	player.came_from = Board.NO_TILE
-	player.trail.clear() # ถูกส่งกลับปราสาท ทางเดิมใช้ถอยไม่ได้แล้ว
+	player.go_to_start()
 	_piece.place(player.tile)
 	_piece.set_facing(Board.DOWN)
-	await _dialogs.message("You wake up at the castle... (lost %d Gold)" % lost)
+	await _dialogs.message("You wake up at %s... (lost %d Gold)" % [GameData.STAGES[player.stage].home, lost])
 
 
 # ================================================================ ปราสาท / เมือง
 func _visit_castle(player: PlayerStats) -> void:
 	while true:
-		var cost := player.reset_cost()
-		var reset_label := "Reset Passive Tree (%s)" % ("free" if cost == 0 else "%d Gold" % cost)
-		var pick := await _dialogs.choose("MOTHERSHIP COMMAND CONSOLE\nWelcome home, Commander.", ["Rest (full HP)", "Change Job", reset_label, "Leave"])
-		match pick:
+		match await _dialogs.choose("MOTHERSHIP COMMAND CONSOLE\nWelcome home, Commander.", ["Rest (full HP)", "Change Job", HomeServices.reset_label(player), "Leave"]):
 			0:
-				player.hp = player.max_hp()
-				player.fatigue = 0
-				_state.notify()
-				await _dialogs.message("You rest well. HP fully restored, fatigue gone!")
+				await _home.rest(player)
 			1:
-				var jobs: Array = GameData.JOBS.keys()
-				var labels: Array = []
-				for j in jobs:
-					labels.append("%s - %s%s" % [j, GameData.JOBS[j].desc, "  (current)" if j == player.job else ""])
-				labels.append("Back")
-				var j_pick := await _dialogs.choose("Choose a job. (Level is kept. Each job keeps its own Passive Tree.)", labels)
-				if j_pick < jobs.size() and jobs[j_pick] != player.job:
-					player.change_job(jobs[j_pick])
-					_state.notify()
-					var pts := player.unspent_points()
-					await _dialogs.message("You are now a %s!%s" % [player.job, "\nYou have %d Passive Point%s to spend." % [pts, "" if pts == 1 else "s"] if pts > 0 else ""])
+				await _home.change_job(player)
 			2:
-				if player.allocated().is_empty():
-					await _dialogs.message("Your %s tree is already empty." % player.job)
-				elif player.gold < cost:
-					await _dialogs.message("You need %d Gold to reset (free until Lv %d)." % [cost, GameData.FREE_RESET_LEVEL])
-				else:
-					var yes := await _dialogs.choose("Refund every %s passive node%s" % [player.job, " for %d Gold?" % cost if cost > 0 else "?"], ["Reset", "Cancel"])
-					if yes == 0:
-						player.gold -= cost
-						var n := player.reset_tree()
-						_state.notify()
-						await _dialogs.message("Refunded %d point%s. Spend them with the Passive button." % [n, "" if n == 1 else "s"])
+				await _home.reset_tree(player)
 			_:
 				return
 
@@ -334,7 +339,10 @@ func _visit_town(player: PlayerStats, cell: Vector2i) -> void:
 		_state.notify()
 		await _dialogs.message("%s is free! It will pay you %d Gold every day." % [town.name, town.tax])
 		if player.towns.size() == GameData.TOWNS.size():
-			await _dialogs.message("All towns are free! You saved the kingdom in %d days!" % _state.day)
+			await _dialogs.message("Every stage is clear! You saved the kingdom in %d days!" % _state.day)
+		elif player.freed_in(player.stage) == GameData.stage_towns(player.stage).size():
+			await _dialogs.message("%s is clear! (Day %d)\nGo back to %s and press the stage button to travel to %s." % [GameData.STAGES[player.stage].title,
+				_state.day, GameData.STAGES[player.stage].home, GameData.STAGES[GameData.next_stage(player.stage)].title])
 
 
 ## เมืองที่ปลดปล่อยแล้ว: ฟื้น HP + ร้านฝ่ายของเมือง + Freeport Exchange

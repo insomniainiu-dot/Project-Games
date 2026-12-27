@@ -8,13 +8,13 @@ const CATEGORY_NAMES := {"weapon": "Weapons", "armor": "Armor", "accessory": "Ac
 
 var _state: GameState
 var _dialogs: Dialogs
-var _equip_window: EquipWindow
+var equip_window: EquipWindow
 
 
-func setup(state: GameState, dialogs: Dialogs, equip_window: EquipWindow) -> void:
+func setup(state: GameState, dialogs: Dialogs, window: EquipWindow) -> void:
 	_state = state
 	_dialogs = dialogs
-	_equip_window = equip_window
+	equip_window = window
 
 
 # ================================================================ ร้านไอเทม
@@ -151,7 +151,7 @@ func visit_smithy(player: PlayerStats) -> void:
 			1:
 				await _smithy_sell(player)
 			2:
-				await _equip_window.open(player)
+				await equip_window.open(player)
 				_state.notify()
 			3:
 				await visit_fabricator(player, "smithy")

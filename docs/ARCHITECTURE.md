@@ -25,7 +25,7 @@ Engine: **Godot 4.7.x, GDScript (typed)**, renderer Forward+ (D3D12 บน Windo
 4. Engine ที่ดีอยู่แล้วให้ดูเป็นแบบอย่าง: `combat/cc_battle.gd` และ `dice_duel/dd_battle.gd` (pure, seed ได้, มี event log, replay ได้)
 
 ### สถานะตอนนี้ (หนี้เทคนิคที่รู้แล้ว)
-- แยกแล้ว: `Board`, `StationBoard`, `SpaceBoard` มีแต่ผัง/กติกา · ภาพกระดานหลักที่ใช้อยู่คือ `BoardView3D` (ดาดฟ้ายาน: `Scenery` + `SceneLighting`) · ภาพแผนที่ 1/2 คือ `View2DMap` ซึ่ง `HD2DRenderer` อ่านไปแสดงเป็น 2D-HD · อีกแบบของแต่ละฉาก (`View2DBoard`, `MapView3D`) มีฟังก์ชันชุดเดียวกัน — เพิ่มฟังก์ชันที่เกมเรียกให้ฝั่งหนึ่งต้องเพิ่มอีกฝั่งด้วย · ที่เหลือ: ฟังก์ชันแปลงพิกัด 3D (`tile_pos`, `world_pos`) ยังอยู่ในไฟล์กระดาน และ `station_game.gd`/`space_game.gd` ยังรวมกติกากับ UI
+- แยกแล้ว: `Board`, `StationBoard`, `SpaceBoard` มีแต่ผัง/กติกา · ภาพกระดานหลักที่ใช้อยู่คือ `StageView` (ด่านทะเลทราย `DesertWorld` / ด่านในยาน `ShipWorld`) · `BoardView3D` คือดาดฟ้ายานรุ่นก่อน เก็บไว้เทียบ · ภาพแผนที่ 1/2 คือ `View2DMap` ซึ่ง `HD2DRenderer` อ่านไปแสดงเป็น 2D-HD · อีกแบบของแต่ละฉาก (`View2DBoard`, `MapView3D`) มีฟังก์ชันชุดเดียวกัน — เพิ่มฟังก์ชันที่เกมเรียกให้ฝั่งหนึ่งต้องเพิ่มอีกฝั่งด้วย · ที่เหลือ: ฟังก์ชันแปลงพิกัด 3D (`tile_pos`, `world_pos`) ยังอยู่ในไฟล์กระดาน และ `station_game.gd`/`space_game.gd` ยังรวมกติกากับ UI
 - `TurnManager`, `TileEvents`, `BoardWalker` ใช้ interface "piece" แล้ว (ข้อ 4.3) · ภาพฟัง signal `TileEvents.town_freed`, `BoardWalker.choice_started / choice_ended`
 - `GameState` มีผู้เล่นคนเดียว → `MatchState` หลายคน (งาน `core`)
 - `game_data.gd` ใหญ่และทุก lane แตะ → แตกเป็น `game/data/<domain>_data.gd`
@@ -48,7 +48,7 @@ board/                     ผังกระดาน + การเดิน (
 combat/  dice_duel/        การต่อสู้ (combat)
 ui/                        หน้าจอ (ui)
 view2d/                    ฉากและสไปรต์ 2D ต้นทางของทุกโหมด (art)
-world/                     ดาดฟ้ายาน (board_view_3d, scenery, scene_lighting) + ตัวแสดงผล 2D-HD (hd2d_renderer) (art)
+world/                     ภาพกระดานหลัก (stage_view, desert_*, ship_*), โถงยานแม่ (mothership_hall, lander_kit), ฉากบินออก (flight_kit), ดาดฟ้ายานรุ่นก่อน (board_view_3d, scenery, scene_lighting) + ตัวแสดงผล 2D-HD (hd2d_renderer) (art)
 scenes/ scripts/ shaders/ ฉากในยานที่เดินได้: Mothership / ยานร้าง (art) — ดู SHIP_INTERIOR.md
 art/                       เท็กซ์เจอร์ placeholder + วัสดุของยาน (art)
 characters/ monsters/ textures/ assets/   ไฟล์ภาพ (art)

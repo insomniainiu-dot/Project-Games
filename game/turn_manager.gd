@@ -23,6 +23,11 @@ func setup(state: GameState, walker: BoardWalker, events: TileEvents, piece: Nod
 	_ui.passive_requested.connect(_open_passive)
 
 
+## ย้ายด่าน: ตัวหมากถูกสร้างใหม่พร้อมภาพของด่าน
+func set_piece(piece: Node) -> void:
+	_piece = piece
+
+
 func play_turn() -> void:
 	if _busy:
 		return # ยังทอย/เดินอยู่
@@ -70,6 +75,18 @@ func _end_day() -> void:
 	if tax > 0:
 		player.gold += tax
 		await _ui.dialogs.message("Day %d begins. Your towns paid %d Gold in taxes." % [_state.day, tax])
+
+
+## ทำงานนอกเทิร์น (เช่น ย้ายด่าน) โดยล็อกปุ่มไว้จนเสร็จ — ไม่ทำอะไรถ้ากำลังทอย/เดิน หรือมีหน้าต่างเปิดอยู่
+func run_outside_turn(job: Callable) -> void:
+	if _busy or _ui.is_blocked() or not _ui.controls_enabled():
+		return
+	_busy = true
+	_ui.set_controls_enabled(false)
+	await job.call()
+	_busy = false
+	_ui.set_controls_enabled(true)
+	_state.notify()
 
 
 ## หน้าต่างสวมใส่อุปกรณ์ (ปุ่ม Equip)

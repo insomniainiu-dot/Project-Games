@@ -6,11 +6,11 @@
 |---|---|---|---|
 | `FLAT_2D` | pixel art มุมบนเฉียง (top-down 3/4) | ฉาก `Node2D` ล้วนใน `view2d/` | ใช้เป็นต้นทางของ 2D-HD และเปิดดูแยกได้ |
 | **`HD_2D`** (ค่าปกติของแผนที่ 1/2) | สไปรต์ pixel ตั้งในฉาก 3D + แสงเงาจริง, DoF tilt-shift, bloom, fog | `world/hd2d_renderer.gd` อ่านฉาก `view2d/` แล้ววาดใน 3D: พื้น/ช่องเป็น mesh, ของตกแต่งและตัวละครเป็นสไปรต์ | **ใช้อยู่** ในแผนที่ 1/2 (ยังเป็นธีมป่าแฟนตาซี ดู O-06) · ภาพช่อง/ของตกแต่งวาดด้วยโค้ดใน `view2d_art.gd` รอภาพจริง |
-| **`DIORAMA_3D`** (ค่าปกติของกระดานหลัก) | ดาดฟ้าในยาน: โมเดล low-poly + เท็กซ์เจอร์พิกเซล, สไปรต์ตัวละคร, ไฟนีออน/ไฟฉุกเฉิน, tilt-shift | `BoardView3D` + `Scenery` + `SceneLighting` | **ใช้อยู่** บนกระดานหลัก · ในแผนที่ 1/2 โหมดนี้คือฉาก 3D รุ่นแรก (`MapView3D`) เก็บไว้เทียบ |
+| **`DIORAMA_3D`** (ค่าปกติของกระดานหลัก) | 2 ด่าน: ทะเลทราย / ในยาน — ภาพพิกเซลวาดมือเป็นชั้น ๆ แบบ 2.5D สีหม่น, แสงเงาจริงบนกริดพิกเซล | `StageView` + `DesertWorld` / `ShipWorld` | **ใช้อยู่** บนกระดานหลัก · ในแผนที่ 1/2 โหมดนี้คือฉาก 3D รุ่นแรก (`MapView3D`) เก็บไว้เทียบ |
 
 ฉากในยานที่เดินได้ (Mothership / ยานร้าง) เป็นอีกชุดหนึ่ง: `scenes/levels/derelict_corridor.tscn` — ดู [SHIP_INTERIOR.md](SHIP_INTERIOR.md)
 
-**หลักการ**: ของบนกระดานหลักเพิ่มที่ `world/scenery.gd` · ของในแผนที่ 1/2 เพิ่มในฉากที่ `view2d/` ที่เดียว โหมด 2D-HD ได้ของชิ้นนั้นไปด้วย (กติกาในข้อ 5)
+**หลักการ**: ของบนกระดานหลักเพิ่มที่ `world/desert_world.gd` / `world/ship_world.gd` · ของในแผนที่ 1/2 เพิ่มในฉากที่ `view2d/` ที่เดียว โหมด 2D-HD ได้ของชิ้นนั้นไปด้วย (กติกาในข้อ 5)
 
 > เปลี่ยนโหมดที่ช่อง `look` ของ node บนสุดใน `main.tscn`, `station_map.tscn`, `space_map.tscn` · ปรับแสง หมอก และสีของแต่ละฉากที่ `HD2DRenderer.MOODS` (แผนที่ 1/2) หรือ `SceneLighting` (กระดานหลัก)
 
@@ -42,7 +42,7 @@
 
 ### ของเก่าธีมแฟนตาซีที่ต้องเปลี่ยน (lane `art` + `core`/`events` สำหรับชื่อ)
 สไปรต์มอนสเตอร์ Skeleton / Goblin (รวมผู้คุมเมือง), ภาพ 2D ของกระดานหลัก (`view2d/view2d_board.gd`, `castle_sheet.png`), ฉากป่า `maps/forest/` และภาพของแผนที่ 1/2 (รอ O-06), ชื่อเงิน/ช่อง/มอนสเตอร์/เมือง → ดูชื่อใหม่ใน GLOSSARY
-ของที่ **ใช้ต่อได้** เพราะเข้าธีม: `characters/scout_pixel/` (หมากผู้เล่นตอนนี้), `world/scenery.gd` (ดาดฟ้ายาน), `art/`, ฉากในยาน `scenes/`, `tools/dock_lab`, ฉากอวกาศ `maps/space/space_world.gd` และ `maps/station/station_world.gd` / `station_textures.gd`
+ของที่ **ใช้ต่อได้** เพราะเข้าธีม: `characters/scout_pixel/` (หมากในโหมด 2D/2D-HD), `world/scenery.gd` (ดาดฟ้ายานรุ่นก่อน), `art/`, ฉากในยาน `scenes/`, `tools/dock_lab`, ฉากอวกาศ `maps/space/space_world.gd` และ `maps/station/station_world.gd` / `station_textures.gd`
 
 ## 4. ไฟล์และการตั้งชื่อ
 

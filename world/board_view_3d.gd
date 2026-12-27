@@ -1,6 +1,6 @@
 class_name BoardView3D
 extends Node3D
-## ภาพหลักของกระดานหลัก: ดาดฟ้าในยานอวกาศ (DECISIONS D-12) = look DIORAMA_3D ใน main.gd
+## ฉากดาดฟ้ายานรุ่นก่อน (DECISIONS D-12) main.gd เปลี่ยนไปใช้ StageView แล้ว เก็บไว้เทียบ และให้ MapView3D ยืมตัวช่วย (make_monster / make_cone / bob)
 ## ช่อง = แผ่นเหล็กยกนูน + แผงไฟสีตามชนิดช่อง · ฉากรอบ ๆ อยู่ที่ Scenery · แสง/กล้องอยู่ที่ SceneLighting
 ## ฟังก์ชันชุดเดียวกับ View2DBoard
 
@@ -20,7 +20,7 @@ func build(board: Board, rng: RandomNumberGenerator) -> void:
 	var scenery := Scenery.new()
 	add_child(scenery)
 	scenery.build(board, rng)
-	for cell: Vector2i in GameData.TOWNS:
+	for cell in GameData.stage_towns(board.stage):
 		_guards[cell] = make_monster(GameData.TOWNS[cell].guard, Board.tile_pos(cell) + Vector3(0, 0, -0.15))
 		add_child(_guards[cell])
 
