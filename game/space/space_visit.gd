@@ -11,6 +11,7 @@ const HINTS := {"fly": "WASD or hold mouse: fly    Shift: boost    Space: fire  
 
 var map: StarMap
 var busy := true
+var autosave := true # test ปิดไว้ ไม่ให้ทับเซฟจริง
 var trip := LaneTrip.new()
 var state: GameState
 var _player: PlayerStats
@@ -84,7 +85,8 @@ func fade(to: float) -> void:
 
 
 func save() -> void:
-	SaveGame.save(state)
+	if autosave:
+		SaveGame.save(state)
 
 
 # ================================================================ หน้าจอ
@@ -265,14 +267,15 @@ func _build_marks() -> void:
 
 ## สถานะของสถานที่วันนี้
 func _place_note(id: String) -> String:
+	var cases := "\nCases closed: %d / %d" % [PlanetCases.cleared(_ship, id), PlanetData.cases(id).size()] if PlanetData.has(id) else ""
 	match SpaceData.PLACES[id].kind:
 		"mine", "skim":
-			return "" if _ship.can_do(id, state.day) else "\nDone for today."
+			return cases if _ship.can_do(id, state.day) else cases + ("\nDrilling is done for today." if id == "palewick" else "\nSkimming is done for today.")
 		"wreck":
 			return "" if _ship.can_do(id, state.day, SpaceData.WRECK_DAYS) else "\nSearched. Something new may drift in later."
 		"fort":
 			return "" if not _ship.beaten.has(SpaceData.BOSS) else "\nThe Red Regent has fallen here before."
-	return ""
+	return cases
 
 
 func _place_marks() -> void:
@@ -534,8 +537,45 @@ func use() -> void:
 
 func _use_land(id: String) -> void:
 	var d: Dictionary = SpaceData.PLACES[id]
-	if await dialogs.choose("%s\n%s" % [d.name.to_upper(), d.desc], ["Land here", "Keep flying"]) == 0:
-		_stage = d.stage
+	var text := "%s\n%s" % [d.name.to_upper(), d.desc]
+	if not PlanetData.has(id):
+		if await dialogs.choose(text, ["Land here", "Keep flying"]) == 0:
+			_stage = d.stage
+		return
+	match await dialogs.choose(text, [_explore_text(id), "Go to the desert board", "Keep flying"]):
+		0:
+			await _explore(id)
+		1:
+			_stage = d.stage
+
+
+func _explore_text(id: String) -> String:
+	return "Land and explore  (cases %d / %d)" % [PlanetCases.cleared(_ship, id), PlanetData.cases(id).size()]
+
+
+## ลงไปเดินบนดาว (planet_visit.gd) แล้วกลับมาที่แผนที่อวกาศ
+func _explore(id: String) -> void:
+	_fighting = true
+	_ui.visible = false
+	_view.render_target_update_mode = SubViewport.UPDATE_DISABLED
+	var visit := PlanetVisit.new()
+	visit.autosave = autosave
+	get_tree().root.add_child(visit)
+	await visit.run(state, dialogs, id)
+	_view.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+	_ui.visible = true
+	_fighting = false
+
+
+## ดาวที่มีทั้งงานในยานและพื้นผิวให้เดิน: คืน true = เลือกงานในยาน
+func _ask_orbit(id: String, job: String) -> bool:
+	var d: Dictionary = SpaceData.PLACES[id]
+	match await dialogs.choose("%s\n%s" % [d.name.to_upper(), d.desc], [_explore_text(id), job, "Keep flying"]):
+		0:
+			await _explore(id)
+		1:
+			return true
+	return false
 
 
 func _use_dock(_id: String) -> void:
@@ -544,6 +584,8 @@ func _use_dock(_id: String) -> void:
 
 ## เจาะแร่: ยิ่งลึกยิ่งได้มาก แต่ถ้ำอาจถล่ม
 func _use_mine(id: String) -> void:
+	if not await _ask_orbit(id, "Drill for Salvage"):
+		return
 	if not _ship.can_do(id, state.day):
 		await dialogs.message("The drill is still cooling down. Come back tomorrow.")
 		return
@@ -570,6 +612,8 @@ func _use_mine(id: String) -> void:
 
 
 func _use_skim(id: String) -> void:
+	if not await _ask_orbit(id, "Skim the clouds"):
+		return
 	if not _ship.can_do(id, state.day):
 		await dialogs.message("Your tanks are still venting. Come back tomorrow.")
 		return

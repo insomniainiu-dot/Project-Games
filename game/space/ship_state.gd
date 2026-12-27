@@ -11,6 +11,7 @@ var module_bag: Array[String] = [] # มีแต่ไม่ได้ติด�
 var charge := 0 # พลังงานจากการตักแก๊ส ใช้ในการต่อสู้ครั้งถัดไป
 var done := {} # สถานที่ -> วันที่ทำกิจกรรมล่าสุด
 var beaten: Array[String] = [] # บอสที่ชนะแล้ว
+var cases := {} # เคสบนดาว ดู PlanetCases
 var flying := false # เซฟกลางอวกาศ: กด Continue แล้วกลับมาที่แผนที่
 var pos := Vector2.ZERO
 var travel := "" # วิธีเดินทางในอวกาศ: "fly" = ขับเอง, "dice" = ทอยเต๋า, "" = ยังไม่เคยเลือก
@@ -159,7 +160,7 @@ func apply_result(p: PlayerStats, final: Dictionary) -> Dictionary:
 # ================================================================ เซฟ
 func to_dict() -> Dictionary:
 	return {"levels": levels.duplicate(), "hull": hull, "kits": kits, "scrap": scrap, "modules": modules.duplicate(), "module_bag": module_bag.duplicate(),
-		"charge": charge, "done": done.duplicate(), "beaten": beaten.duplicate(), "flying": flying, "pos": [pos.x, pos.y], "travel": travel}
+		"charge": charge, "done": done.duplicate(), "cases": cases.duplicate(true), "beaten": beaten.duplicate(), "flying": flying, "pos": [pos.x, pos.y], "travel": travel}
 
 
 ## ข้อมูลจากเซฟ (ไม่มี = ยานใหม่)
@@ -178,6 +179,7 @@ func from_dict(d: Dictionary) -> void:
 	done = {}
 	for k: String in d.get("done", {}):
 		done[k] = int(d.done[k])
+	cases = PlanetCases.clean(d.get("cases", {}))
 	beaten.assign(d.get("beaten", []).filter(func(id: String) -> bool: return SpaceData.ENEMIES.has(id)))
 	flying = bool(d.get("flying", false))
 	var at: Array = d.get("pos", [0, 0])

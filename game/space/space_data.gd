@@ -90,11 +90,11 @@ const ENEMIES := {
 
 ## สถานที่บนแผนที่ (x, z) · kind = land (ลงกระดานด่าน) / dock (อู่) / mine / skim / wreck / fort · size = เส้นผ่านศูนย์กลาง (เมตร)
 const PLACES := {
-	"ashara": {"name": "Ashara", "kind": "land", "stage": "desert", "pos": Vector2(-34, 9), "size": 8.4, "icon": "planet", "desc": "Stage 1: The Desert. Dunes, forts and buried towns."},
+	"ashara": {"name": "Ashara", "kind": "land", "stage": "desert", "pos": Vector2(-34, 9), "size": 8.4, "icon": "planet", "desc": "A desert world. Explore the surface, or play Stage 1: The Desert."},
 	"anvil": {"name": "Anvil Dock", "kind": "dock", "pos": Vector2(-19, -4), "size": 4.4, "icon": "wrench", "desc": "Shipyard: upgrades, repairs, modules and repair kits."},
-	"palewick": {"name": "Palewick", "kind": "mine", "pos": Vector2(-9, 19), "size": 5.2, "icon": "drill", "desc": "A frozen moon full of ore. Drill for Salvage once a day."},
+	"palewick": {"name": "Palewick", "kind": "mine", "pos": Vector2(-9, 19), "size": 5.2, "icon": "drill", "desc": "A frozen moon full of ore. Drill for Salvage, or land and explore."},
 	"night_flyer": {"name": "The Night Flyer", "kind": "land", "stage": "ship", "pos": Vector2(7, -14), "size": 7.6, "icon": "ship", "desc": "Stage 2: Aboard the Night Flyer."},
-	"brume": {"name": "Old Brume", "kind": "skim", "pos": Vector2(21, 14), "size": 10.4, "icon": "gas", "desc": "A gas giant. Skim fuel to start your next battle charged up."},
+	"brume": {"name": "Old Brume", "kind": "skim", "pos": Vector2(21, 14), "size": 10.4, "icon": "gas", "desc": "A gas giant with reefs floating in its clouds. Skim fuel, or land and explore."},
 	"quiet_star": {"name": "The Quiet Star", "kind": "wreck", "pos": Vector2(33, -13), "size": 5.0, "icon": "wreck", "desc": "A derelict liner. Board it to look for a data core."},
 	"bastion": {"name": "Redline Bastion", "kind": "fort", "pos": Vector2(50, 5), "size": 6.0, "icon": "skull", "desc": "Home of the Red Regent, the boss of this sector."},
 }
