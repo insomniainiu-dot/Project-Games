@@ -1,5 +1,5 @@
-# Builds a character from a turnaround picture. Commands: prepare | trace | look | build | verify   (see SKILL.md)
-param([Parameter(Mandatory=$true)][ValidateSet('prepare','trace','look','build','verify')][string]$Do,
+# Builds a character from a turnaround picture. Commands: prepare | trace | look | build | verify | board   (see SKILL.md)
+param([Parameter(Mandatory=$true)][ValidateSet('prepare','trace','look','build','verify','board')][string]$Do,
       [Parameter(Mandatory=$true)][string]$Name, [Parameter(Mandatory=$true)][string]$Dir, [string]$Image, [string]$Pixelorama)
 $ErrorActionPreference='Stop'
 Add-Type -AssemblyName System.Drawing
@@ -25,6 +25,10 @@ switch($Do){
     [Cutout]::Run($Dir,$Name,$txt,$pic,$tpl,($Do -eq 'build'))
     New-Board "$Dir\${Name}_battle_sheet.png" 12 (0,4,8,11,14,20,22,26,28,29,30,34,37,40,41,42,44,48,51,55,56,57,62,64,66,70,71,73,75,78,79,81,84,87,90,93,96,98,100,102,107,108,112,118,120,123,126,128,133) 7 "$Dir\preview_battle.png"
     $c=@(); foreach($q in 0..7){ foreach($f in 0,8,12,23,40,46,60,71){ $c+=$q*72+$f } }; New-Board "$Dir\${Name}_8dir_sheet.png" 36 $c 8 "$Dir\preview_8dir.png" }
+  'board' { # board piece: rows down left right up; columns idle 4, walk 6, strike 4; same height on the board as the 55 px sheets
+    $i=New-Object Drawing.Bitmap "$Dir\${Name}_8dir_sheet.png"; $v=New-Object Drawing.Bitmap 1204,344; $g=[Drawing.Graphics]::FromImage($v); $g.InterpolationMode='NearestNeighbor'; $g.PixelOffsetMode='Half'; $row=0
+    foreach($d in 0,6,2,4){ $col=0; foreach($f in 0,2,4,6,8,10,12,14,16,18,36,39,42,44){ $k=$d*72+$f; $r=New-Object Drawing.Rectangle ([int]($col*86)),([int]($row*86)),86,86; $g.DrawImage($i,$r,(($k%36)*192+53),([Math]::Floor($k/36)*160+47),86,86,'Pixel'); $col++ }; $row++ }
+    $g.Dispose(); $v.Save("$Dir\${Name}_sheet.png"); $v.Dispose(); $i.Dispose(); "wrote $Dir\${Name}_sheet.png" }
   'verify' {
     if(-not $Pixelorama){ throw 'verify needs -Pixelorama <path to Pixelorama.exe>' }
     Add-Type -ReferencedAssemblies System.Drawing -TypeDefinition 'using System.Drawing; using System.Drawing.Imaging; public static class PxCmp { static int[] G(string f,out int w){ using(var a=new Bitmap(f)){ w=a.Width; var d=a.LockBits(new Rectangle(0,0,a.Width,a.Height),ImageLockMode.ReadOnly,PixelFormat.Format32bppArgb); var r=new int[a.Width*a.Height]; System.Runtime.InteropServices.Marshal.Copy(d.Scan0,r,0,r.Length); a.UnlockBits(d); return r; } } public static string Go(string s,string t,int c,int off){ int wa,wb; var a=G(s,out wa); var b=G(t,out wb); int n=wa/192,bad=0; for(int i=0;i<n;i++){int k=i+off; for(int y=0;y<160;y++)for(int x=0;x<192;x++){int p=a[y*wa+i*192+x],q=b[(k/c*160+y)*wb+k%c*192+x]; if((p>>24)!=(q>>24)||((p>>24)!=0&&p!=q))bad++;}} return "frames="+n+" diff="+bad; } }'

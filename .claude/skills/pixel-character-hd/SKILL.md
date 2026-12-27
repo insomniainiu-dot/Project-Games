@@ -187,10 +187,9 @@ powershell -ExecutionPolicy Bypass -File .claude/skills/pixel-character-hd/scrip
 
 ส่งภาพให้ Tone ดูก่อน และยังไม่ต้องแตะไฟล์เกมจนกว่าจะตกลงว่าเป็นอาชีพใหม่หรือแทนอาชีพเดิม
 1. คัดลอกชีตไป `characters/walk/<job>.png` และ `characters/battle/<job>.png`
-2. โค้ดปัจจุบันรับเฟรม 96x80 ต้องบอกว่าตัวนี้ละเอียด 2 เท่า (ลองแล้วในสำเนาโปรเจกต์ ยังไม่ได้อยู่ในเกมจริง)
-   - `combat/scene/battle_actor.gd` ใน `hero()`: `_px = PX / 2.0` และระยะใต้เท้าที่ส่งให้ `_setup` เป็น `32.0`
-   - `characters/classes/class_walker_3d.gd` ใน `set_job()`: ตั้ง `frame_px` เป็น `FRAME * 2.0`
-3. อาชีพใหม่ต้องมีภาพกระดาน 55x55 และรายการใน `GameData.JOBS` (ไฟล์ของสาย core)
+2. ไม่ต้องบอกเกมว่าละเอียดกี่เท่า `battle_actor.gd`, `class_walker_3d.gd` และ `class_sprite_3d.gd` คิดเองจากขนาดชีต
+3. ภาพหมากกระดาน: `make.ps1 -Do board` ตัดจากชีตเดินที่ build แล้ว ได้ `<ชื่อ>_sheet.png` (เฟรม 86x86) ย้ายไป `characters/classes/<job>_sheet.png`
+   อาชีพใหม่ต้องเพิ่มข้อมูลด้วย ใช้ Onyx เป็นตัวอย่าง: ค้นคำว่า `Onyx` กับ `overload_shot` ในไฟล์ `.gd` ทั้งโปรเจกต์ (ไฟล์นอก lane แยก commit)
 4. รัน `--headless --import` หนึ่งครั้ง แล้วดูในฉากจริง เพราะแสงเปลี่ยนสี
 
 **ขึ้น git:** ชีตสองไฟล์, `.pxo`, `design.png`, `<ชื่อ>.txt`, ภาพ preview · **ไม่ขึ้น:** `gif/`, `trace/`

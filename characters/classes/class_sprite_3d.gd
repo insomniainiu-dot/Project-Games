@@ -1,6 +1,6 @@
 class_name ClassSprite3D
 extends MeshInstance3D
-## ตัวละคร 5 อาชีพแบบพิกเซลในโลก 3D: ยืนหายใจ / เดิน 4 ทิศ / โจมตี
+## ตัวละคร 6 อาชีพแบบพิกเซลในโลก 3D: ยืนหายใจ / เดิน 4 ทิศ / โจมตี
 ## ใช้ชีต characters/classes/<job>_sheet.png (วาด/แก้ท่าได้ที่ <job>.pxo ใน Pixelorama)
 ##   var c := ClassSprite3D.make("psion");  c.set_state("left", true);  c.strike()
 
@@ -33,7 +33,9 @@ static func make(job: String, rim := Color(1.0, 0.8, 0.55), soft := false) -> Cl
 		sh.code = SHADER.replace("filter_nearest", "filter_linear") if soft else SHADER
 	s._mat = ShaderMaterial.new()
 	s._mat.shader = sh
-	s._mat.set_shader_parameter("tex", load("res://characters/classes/%s_sheet.png" % job))
+	var tex: Texture2D = load("res://characters/classes/%s_sheet.png" % job)
+	s._mat.set_shader_parameter("tex", tex)
+	s._mat.set_shader_parameter("frame_px", tex.get_size() / Vector2(COLS, ROWS.size())) # ชีตละเอียดกว่า 55 ได้ (Onyx 86)
 	s._mat.set_shader_parameter("rim_color", rim)
 	s.material_override = s._mat
 	s._t = randf() * 2.0 # ไม่ให้หายใจพร้อมกันทุกตัว
