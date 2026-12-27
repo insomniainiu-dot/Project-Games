@@ -1,0 +1,563 @@
+class_name SpaceVisit
+extends CanvasLayer
+## ผู้เล่นขับยานอยู่ในอวกาศ ทับหน้ากระดาน: ควบคุมยาน ป้ายสถานที่ แผนที่ย่อ กิจกรรมของแต่ละที่ และการต่อสู้ยาน
+##   var v := SpaceVisit.new();  root.add_child(v);  var stage: String = await v.run(state, dialogs)   # ด่านที่ลงจอด
+## ภาพและการขยับอยู่ที่ world/space/star_map.gd · กติกายาน game/space/ship_state.gd · ตัวเลข space_data.gd
+
+signal closed
+
+const HINT := "WASD or hold mouse: fly    Shift: boost    Space: fire    E: dock    Esc: menu"
+
+var map: StarMap
+var busy := true
+var _state: GameState
+var _player: PlayerStats
+var _ship: ShipState
+var _dialogs: Dialogs
+var _view := SubViewport.new()
+var _screen: TextureRect
+var _black: ColorRect
+var _tip: HoverTip
+var _marks := {}
+var _hull: ProgressBar
+var _hull_num: Label
+var _boost: ProgressBar
+var _chips: HBoxContainer
+var _zone: Label
+var _feed: Control
+var _mini: Control
+var _ui: Control
+var _holding := false
+var _stage := "" # ด่านที่เลือกลงจอด
+var _yard: ShipyardWindow
+var _fighting := false
+var _t := 0.0
+
+
+func _init() -> void:
+	layer = 3
+
+
+func run(state: GameState, dialogs: Dialogs) -> String:
+	_state = state
+	_player = state.player
+	_ship = state.ship
+	_dialogs = dialogs
+	if not _ship.flying: # ออกจากด่านที่ยืนอยู่
+		var from: Dictionary = SpaceData.PLACES[SpaceData.STAGE_PLACE[_player.stage]]
+		_ship.pos = from.pos + Vector2(0, from.size * 0.5 + 2.4)
+		_ship.flying = true
+	_black = ColorRect.new()
+	_black.color = Color(0.02, 0.02, 0.035)
+	_black.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_black.modulate.a = 0.0
+	add_child(_black)
+	await _fade(1.0)
+	_build()
+	for i in 4:
+		await get_tree().process_frame
+	await _fade(0.0)
+	_save()
+	busy = false
+	await closed
+	busy = true
+	await _fade(1.0)
+	_ship.flying = false
+	_state.changed.disconnect(_refresh)
+	get_tree().root.disable_3d = false
+	queue_free()
+	return _stage
+
+
+func _fade(to: float) -> void:
+	_black.mouse_filter = Control.MOUSE_FILTER_STOP if to > 0.0 else Control.MOUSE_FILTER_IGNORE
+	await create_tween().tween_property(_black, "modulate:a", to, 0.35).finished
+
+
+func _save() -> void:
+	SaveGame.save(_state)
+
+
+# ================================================================ หน้าจอ
+func _build() -> void:
+	var root := get_tree().root
+	_view.own_world_3d = true
+	_view.msaa_3d = root.msaa_3d
+	_view.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+	add_child(_view)
+	_view.size = get_window().size.max(Vector2i(64, 64))
+	get_window().size_changed.connect(func() -> void: _view.size = get_window().size.max(Vector2i(64, 64)))
+	_screen = TextureRect.new()
+	_screen.texture = _view.get_texture()
+	_screen.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	_screen.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_screen.mouse_filter = Control.MOUSE_FILTER_STOP
+	_screen.gui_input.connect(func(e: InputEvent) -> void:
+		if e is InputEventMouseButton and e.button_index == MOUSE_BUTTON_LEFT:
+			_holding = e.pressed)
+	add_child(_screen)
+	map = StarMap.new()
+	_view.add_child(map)
+	map.build(_ship, randi())
+	map.met.connect(_on_met)
+	map.picked.connect(_on_picked)
+	map.bumped.connect(_on_bumped)
+	_ui = Control.new()
+	_ui.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_ui.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(_ui)
+	_tip = HoverTip.new()
+	_build_panel()
+	_build_mini()
+	_build_marks()
+	_feed = Control.new()
+	_feed.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_feed.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_ui.add_child(_feed)
+	_ui.add_child(_tip)
+	_yard = ShipyardWindow.new()
+	add_child(_yard)
+	_state.changed.connect(_refresh)
+	_refresh()
+	move_child(_black, -1)
+	root.disable_3d = true
+
+
+func _build_panel() -> void:
+	var p := PanelContainer.new()
+	p.add_theme_stylebox_override("panel", UiKit.panel(8, 0.74))
+	p.position = Vector2(12, 12)
+	p.custom_minimum_size = Vector2(196, 0)
+	_ui.add_child(p)
+	var box := VBoxContainer.new()
+	box.add_theme_constant_override("separation", 4)
+	p.add_child(box)
+	_zone = UiKit.label(14, UiKit.GOLD)
+	box.add_child(_zone)
+	_hull = UiKit.bar(Color(0.36, 0.62, 0.38), 15)
+	_hull_num = UiKit.bar_text(_hull)
+	box.add_child(_hull)
+	_boost = UiKit.bar(Color(0.95, 0.62, 0.25), 5)
+	_boost.max_value = 1.0
+	_boost.step = 0.0
+	box.add_child(_boost)
+	_chips = HBoxContainer.new()
+	_chips.add_theme_constant_override("separation", 10)
+	box.add_child(_chips)
+	_tip.attach(p, _ship_tip)
+	var keys := UiKit.label(12, UiKit.MUTED, HINT)
+	keys.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM)
+	keys.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	keys.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	keys.offset_bottom = -8
+	_ui.add_child(keys)
+
+
+func _ship_tip() -> Array:
+	var s := _ship.stats()
+	var body := "Hull %d / %d   Shield %d   Energy %d\nGold %d   Salvage %d   Repair kits %d" % [_ship.hull, s.hull, s.shield, s.energy, _player.gold, _ship.scrap, _ship.kits]
+	if _ship.charge > 0:
+		body += "\nNext battle starts with +%d Energy" % _ship.charge
+	for m in _ship.modules:
+		body += "\n%s: %s" % [SpaceData.MODULES[m].name, SpaceData.MODULES[m].desc]
+	return ["Your ship", body + "\nThe orange bar is boost."]
+
+
+func _refresh() -> void:
+	_hull.max_value = _ship.max_hull()
+	_hull.value = _ship.hull
+	_hull_num.text = "%d / %d" % [_ship.hull, _ship.max_hull()]
+	UiKit.clear(_chips)
+	var all := [["gold", str(_player.gold)], ["salvage", str(_ship.scrap)], ["ship_kit", str(_ship.kits)]]
+	if _ship.charge > 0:
+		all.append(["energy_on", "+%d" % _ship.charge])
+	for c: Array in all:
+		var chip := UiKit.chip(c[0], c[1], 17)
+		chip.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		_chips.add_child(chip)
+
+
+## ข้อความสั้นลอยขึ้นจากยาน
+func toast(text: String, color := UiKit.GOLD) -> void:
+	var l := UiKit.label(17, color, text)
+	l.add_theme_constant_override("outline_size", 7)
+	_feed.add_child(l)
+	l.reset_size()
+	l.position = _at(map.hero.position) - Vector2(l.size.x * 0.5, 58 + 22 * ((_feed.get_child_count() - 1) % 4))
+	var tw := l.create_tween()
+	tw.tween_property(l, "position:y", l.position.y - 34, 1.2).set_ease(Tween.EASE_OUT)
+	tw.parallel().tween_property(l, "modulate:a", 0.0, 0.5).set_delay(0.8)
+	tw.tween_callback(l.queue_free)
+
+
+func _at(p: Vector3) -> Vector2:
+	return map.camera.unproject_position(p) / Vector2(_view.size) * _screen.size
+
+
+# ---------------------------------------------------------------- ป้ายสถานที่
+func _build_marks() -> void:
+	for id: String in SpaceData.PLACES:
+		var d: Dictionary = SpaceData.PLACES[id]
+		var b := Button.new()
+		b.focus_mode = Control.FOCUS_NONE
+		b.add_theme_stylebox_override("normal", UiKit.panel(4, 0.66, Color(0.7, 0.55, 0.32, 0.55)))
+		for s in ["hover", "pressed"]:
+			b.add_theme_stylebox_override(s, UiKit.panel(4, 0.92, UiKit.GOLD))
+		var row := UiKit.chip(d.icon, d.name, 22, UiKit.GOLD)
+		row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		row.position = Vector2(5, 4)
+		b.add_child(row)
+		b.pressed.connect(_clicked.bind(id))
+		_tip.attach(b, func() -> Array: return [d.name, d.desc + _place_note(id), "" if map.near() == id else "Click to fly there"])
+		_ui.add_child(b)
+		_marks[id] = b
+
+
+## สถานะของสถานที่วันนี้
+func _place_note(id: String) -> String:
+	match SpaceData.PLACES[id].kind:
+		"mine", "skim":
+			return "" if _ship.can_do(id, _state.day) else "\nDone for today."
+		"wreck":
+			return "" if _ship.can_do(id, _state.day, SpaceData.WRECK_DAYS) else "\nSearched. Something new may drift in later."
+		"fort":
+			return "" if not _ship.beaten.has(SpaceData.BOSS) else "\nThe Red Regent has fallen here before."
+	return ""
+
+
+func _place_marks() -> void:
+	var near := map.near()
+	var size := _screen.size
+	for id: String in _marks:
+		var b: Button = _marks[id]
+		var d: Dictionary = SpaceData.PLACES[id]
+		var at := _at(StarMap.flat(d.pos) + StarMap.away() * (d.size * 0.5) + Vector3(0, d.size * 0.42, -d.size * 0.3))
+		var far := not Rect2(40, 60, size.x - 80, size.y - 100).has_point(at)
+		var row: HBoxContainer = b.get_child(0)
+		var text: Label = row.get_child(1)
+		text.visible = not far or id == near or b.is_hovered()
+		text.text = "E  " + d.name if id == near else d.name
+		row.reset_size()
+		b.size = row.get_combined_minimum_size() + Vector2(10, 8)
+		at -= Vector2(b.size.x * 0.5, b.size.y)
+		if far: # อยู่นอกจอ: เกาะขอบจอฝั่งที่อยู่
+			var c := size * 0.5
+			var way := at + b.size * 0.5 - c
+			var k := minf((c.x - 36) / maxf(absf(way.x), 1.0), (c.y - 40) / maxf(absf(way.y), 1.0))
+			at = c + way * minf(k, 1.0) - b.size * 0.5
+		b.position = at.clamp(Vector2(6, 6), size - b.size - Vector2(6, 26)).round()
+		b.modulate.a = 1.0 if id == near or b.is_hovered() else (0.6 if far else 0.9)
+		b.visible = not busy
+		b.z_index = 1 if id == near else 0
+	var taken: Array[Rect2] = [_mini.get_rect().grow(4), Rect2(8, 8, 204, 94)] # ป้ายไม่ทับแผนที่ย่อ การ์ดยาน และกันเอง: เลื่อนลง
+	for id: String in _marks:
+		var b: Button = _marks[id]
+		for r in taken:
+			if b.get_rect().intersects(r):
+				b.position.y = minf(r.end.y + 3, size.y - b.size.y - 26)
+		taken.append(b.get_rect())
+
+
+func _clicked(id: String) -> void:
+	if busy:
+		return
+	if map.near() == id:
+		use()
+	else:
+		map.goal = id
+		toast("Autopilot: " + SpaceData.PLACES[id].name, UiKit.MUTED)
+
+
+# ---------------------------------------------------------------- แผนที่ย่อ
+func _build_mini() -> void:
+	_mini = Control.new()
+	_mini.custom_minimum_size = Vector2(186, 93)
+	_mini.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT)
+	_mini.offset_left = -198
+	_mini.offset_right = -12
+	_mini.offset_top = 12
+	_mini.offset_bottom = 105
+	_mini.draw.connect(_draw_mini)
+	_mini.gui_input.connect(func(e: InputEvent) -> void: # คลิกใกล้สถานที่ = บินไป
+		if e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_LEFT and not busy:
+			var best := ""
+			for id: String in SpaceData.PLACES:
+				var far := _on_mini(SpaceData.PLACES[id].pos).distance_to(e.position)
+				if far < 14.0 and (best == "" or far < _on_mini(SpaceData.PLACES[best].pos).distance_to(e.position)):
+					best = id
+			if best != "":
+				_clicked(best))
+	_tip.attach(_mini, func() -> Array: return ["Star map", "Enemies get stronger to the right.\nClick a place to fly there on autopilot."])
+	_ui.add_child(_mini)
+
+
+func _on_mini(p: Vector2) -> Vector2:
+	return (p / SpaceData.HALF * 0.5 + Vector2(0.5, 0.5)) * _mini.size
+
+
+func _draw_mini() -> void:
+	_mini.draw_style_box(UiKit.panel(0, 0.7), Rect2(Vector2.ZERO, _mini.size))
+	for x: float in [-4.0, 24.0]: # เส้นแบ่งเขต
+		_mini.draw_dashed_line(_on_mini(Vector2(x, -SpaceData.HALF.y)), _on_mini(Vector2(x, SpaceData.HALF.y)), Color(0.8, 0.7, 0.6, 0.25), 1.0, 3.0)
+	for id: String in SpaceData.PLACES:
+		var d: Dictionary = SpaceData.PLACES[id]
+		var c: Color = {"land": UiKit.GOLD, "fort": UiKit.BAD, "dock": Color(0.55, 0.85, 1.0)}.get(d.kind, UiKit.MUTED)
+		_mini.draw_circle(_on_mini(d.pos), 3.6 if d.kind in ["land", "fort"] else 2.8, c)
+		if map.goal == id:
+			_mini.draw_arc(_on_mini(d.pos), 6.0, 0, TAU, 16, Color.WHITE, 1.0)
+	for f in map.foes:
+		_mini.draw_rect(Rect2(_on_mini(StarMap.plane(f.node.position)) - Vector2.ONE, Vector2(2, 2) if not f.chase else Vector2(4, 4)), Color(1.0, 0.4, 0.3))
+	var me := _on_mini(map.pos())
+	var way := Vector2.from_angle(map.heading())
+	_mini.draw_colored_polygon(PackedVector2Array([me + way * 6, me - way * 4 + way.orthogonal() * 4, me - way * 4 - way.orthogonal() * 4]), Color.WHITE)
+
+
+# ================================================================ บังคับยาน
+func _process(delta: float) -> void:
+	if map == null or map.camera == null:
+		return
+	if not _fighting:
+		get_tree().root.disable_3d = true
+	_t += delta
+	map.live(delta, not busy)
+	_place_marks()
+	if busy:
+		_holding = false
+		return
+	var v := Input.get_vector("move_left", "move_right", "move_up", "move_down")
+	if v == Vector2.ZERO:
+		v = Input.get_vector("ui_left", "ui_right", "ui_up", "ui_down")
+	if v == Vector2.ZERO and _holding:
+		var to := _screen.get_local_mouse_position() - _at(map.hero.position)
+		to.y /= sin(deg_to_rad(StarMap.PITCH))
+		if to.length() > 24.0:
+			v = to.normalized() * clampf(to.length() / 130.0, 0.35, 1.0)
+	var fire := Input.is_physical_key_pressed(KEY_SPACE) or Input.is_mouse_button_pressed(MOUSE_BUTTON_RIGHT)
+	map.steer(v, Input.is_key_pressed(KEY_SHIFT), fire, delta)
+	_boost.value = map.boost
+	_zone.text = SpaceData.ZONES[SpaceData.zone_at(map.pos())]
+	_mini.queue_redraw()
+
+
+func _unhandled_input(event: InputEvent) -> void:
+	if busy or map == null:
+		return
+	var k := event as InputEventKey
+	if event.is_action_pressed("ui_cancel"):
+		get_viewport().set_input_as_handled()
+		_menu()
+	elif k != null and k.pressed and not k.echo and k.physical_keycode in [KEY_E, KEY_ENTER, KEY_SPACE]:
+		get_viewport().set_input_as_handled() # ไม่ให้ Space ไปทอยเต๋าข้างหลัง
+		if k.physical_keycode != KEY_SPACE:
+			use()
+
+
+func _hold() -> void:
+	busy = true
+	map.stop()
+
+
+func _release() -> void:
+	_state.notify()
+	await get_tree().create_timer(0.15).timeout
+	busy = false
+
+
+func _menu() -> void:
+	_hold()
+	var home: String = SpaceData.STAGE_PLACE[_player.stage]
+	var pick := await _dialogs.choose("Ship's computer", ["Keep flying", "Autopilot to %s" % SpaceData.PLACES[home].name, "Autopilot to Anvil Dock"])
+	await _release()
+	if pick > 0:
+		_clicked(home if pick == 1 else "anvil")
+
+
+# ================================================================ เก็บของ / ชน / ต่อสู้
+func _on_picked(kind: String, amount: int) -> void:
+	match kind:
+		"scrap":
+			toast("+%d Salvage" % _ship.add_scrap(amount))
+		"gold":
+			var g := roundi(amount * _player.gold_mult())
+			_player.gold += g
+			toast("+%d Gold" % g)
+		"kit":
+			if _ship.kits < SpaceData.KITS_MAX:
+				_ship.kits += 1
+				toast("+1 Repair kit", UiKit.GOOD)
+			else:
+				toast("+%d Salvage" % _ship.add_scrap(4))
+	_refresh()
+
+
+func _on_bumped(damage: int) -> void: # ชนหินไม่ทำให้ยานพัง เหลืออย่างน้อย 1
+	var lost := mini(damage, _ship.hull - 1)
+	if lost > 0:
+		_ship.hull -= lost
+		toast("-%d hull" % lost, UiKit.BAD)
+		_refresh()
+
+
+func _on_met(foe: Dictionary, ambush: bool) -> void:
+	if busy:
+		return
+	_hold()
+	var result := await _fight(foe.id, ambush)
+	if result == "win":
+		map.remove_foe(foe, true)
+	elif result == "run":
+		map.calm(foe)
+	else:
+		map.calm(foe, 2.0)
+	_save()
+	await _release()
+
+
+## สู้ยาน 1 ครั้ง เขียนผลกลับ แสดงรางวัล · คืน "win" / "lose" / "run"
+func _fight(enemy: String, ambush := false) -> String:
+	_fighting = true
+	_ui.visible = false
+	var ui := ShipBattleUI.new()
+	add_child(ui)
+	var final: Dictionary = await ui.start(_ship.battle_config(_player, enemy, randi(), ambush), _ship.look())
+	_fighting = false
+	ui.queue_free()
+	await get_tree().process_frame
+	_ui.visible = true
+	var got := _ship.apply_result(_player, final)
+	match final.result:
+		"win":
+			var ups := _player.gain_exp(got.exp)
+			var text := "Victory! Got %d EXP, %d Gold and %d Salvage." % [got.exp, got.gold, got.scrap]
+			if ups > 0:
+				text += "\nLEVEL UP! Now Lv %d." % _player.level
+			if got.module != "":
+				text += "\nYou pulled a module from the wreck: %s\n%s" % [SpaceData.MODULES[got.module].name, SpaceData.MODULES[got.module].desc]
+			_state.notify()
+			await _dialogs.message(text)
+		"lose":
+			var dock: Dictionary = SpaceData.PLACES.anvil
+			map.warp(dock.pos + Vector2(0, dock.size * 0.5 + 1.2))
+			_state.notify()
+			await _dialogs.message("A tug from Anvil Dock drags your ship home.\nIt cost you %d Gold and %d Salvage, and the hull is only half fixed." % [got.lost_gold, got.lost_scrap])
+	return final.result
+
+
+# ================================================================ สถานที่
+func use() -> void:
+	var id := map.near() if map != null else ""
+	if busy or id == "":
+		return
+	_hold()
+	await call("_use_" + SpaceData.PLACES[id].kind, id)
+	map.refit()
+	_save()
+	if _stage != "":
+		closed.emit()
+		return
+	await _release()
+
+
+func _use_land(id: String) -> void:
+	var d: Dictionary = SpaceData.PLACES[id]
+	if await _dialogs.choose("%s\n%s" % [d.name.to_upper(), d.desc], ["Land here", "Keep flying"]) == 0:
+		_stage = d.stage
+
+
+func _use_dock(_id: String) -> void:
+	await _yard.open(_state)
+
+
+## เจาะแร่: ยิ่งลึกยิ่งได้มาก แต่ถ้ำอาจถล่ม
+func _use_mine(id: String) -> void:
+	if not _ship.can_do(id, _state.day):
+		await _dialogs.message("The drill is still cooling down. Come back tomorrow.")
+		return
+	var haul := 0
+	var depth := 0
+	while depth < SpaceData.MINE_GAIN.size():
+		var opts := ["Drill deeper  (+%d Salvage, %d%% cave-in)" % [SpaceData.MINE_GAIN[depth], roundi(SpaceData.MINE_RISK[depth] * 100)]]
+		opts.append("Leave with %d Salvage" % haul if depth > 0 else "Not today")
+		var pick := await _dialogs.choose("PALEWICK MINE - depth %d\nIn the hold: %d Salvage" % [depth, haul], opts)
+		if pick == 1:
+			break
+		_ship.done[id] = _state.day
+		if randf() < SpaceData.MINE_RISK[depth]:
+			@warning_ignore("integer_division")
+			haul = haul / 2
+			var hurt := mini(ceili(_ship.max_hull() * 0.1), _ship.hull - 1)
+			_ship.hull -= hurt
+			await _dialogs.message("The ice cracks and the shaft caves in!\nYou lost half the haul and %d hull." % hurt)
+			break
+		haul += SpaceData.MINE_GAIN[depth]
+		depth += 1
+	if haul > 0:
+		await _dialogs.message("You bring up %d Salvage." % _ship.add_scrap(haul))
+
+
+func _use_skim(id: String) -> void:
+	if not _ship.can_do(id, _state.day):
+		await _dialogs.message("Your tanks are still venting. Come back tomorrow.")
+		return
+	match await _dialogs.choose("OLD BRUME\nSkim the clouds for fuel. Your next battle starts with more Energy.",
+			["Skim the top  (+1 Energy)", "Dive deep  (+3 Energy, 40% lightning)", "Leave"]):
+		0:
+			_ship.charge = maxi(_ship.charge, 1)
+			await _dialogs.message("A clean pass. Next battle: +1 starting Energy.")
+		1:
+			if randf() < 0.4:
+				var hurt := mini(ceili(_ship.max_hull() * 0.14), _ship.hull - 1)
+				_ship.hull -= hurt
+				_ship.charge = maxi(_ship.charge, 1)
+				await _dialogs.message("Lightning rakes the hull for %d damage!\nYou got away with +1 starting Energy." % hurt)
+			else:
+				_ship.charge = maxi(_ship.charge, 3)
+				await _dialogs.message("The tanks are glowing. Next battle: +3 starting Energy.")
+		_:
+			return
+	_ship.done[id] = _state.day
+
+
+func _use_wreck(id: String) -> void:
+	if not _ship.can_do(id, _state.day, SpaceData.WRECK_DAYS):
+		await _dialogs.message("You already searched this wreck. Come back in %d day(s)." % (SpaceData.WRECK_DAYS - _state.day + int(_ship.done[id])))
+		return
+	if await _dialogs.choose("THE QUIET STAR\nHer beacon has been blinking for forty years. Nobody ever answered.", ["Board her", "Leave"]) != 0:
+		return
+	_fighting = true
+	_ui.visible = false
+	_view.render_target_update_mode = SubViewport.UPDATE_DISABLED
+	var wreck := WreckVisit.new()
+	get_tree().root.add_child(wreck)
+	var got: Dictionary = await wreck.run(_state, _dialogs)
+	_view.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+	_ui.visible = true
+	_fighting = false
+	if got.took: # ยังไม่ได้หยิบอะไรเลย = กลับมาใหม่ได้
+		_ship.done[id] = _state.day
+	if not got.core:
+		await _dialogs.message("You leave the wreck without the data core.")
+		return
+	var text := "Your computer reads the data core. Got %d Salvage." % _ship.add_scrap(randi_range(12, 18))
+	var left := _ship.missing_modules()
+	if not left.is_empty():
+		var m: String = left.pick_random()
+		_ship.add_module(m)
+		text += "\nIts ship module still works: %s\n%s" % [SpaceData.MODULES[m].name, SpaceData.MODULES[m].desc]
+	await _dialogs.message(text)
+
+
+func _use_fort(id: String) -> void:
+	var again := _ship.beaten.has(SpaceData.BOSS)
+	if again and not _ship.can_do(id, _state.day, SpaceData.WRECK_DAYS):
+		await _dialogs.message("The Bastion is dark. The Regent's crew is still putting the flagship back together.")
+		return
+	var text := "REDLINE BASTION\nThe guns turn toward you. The Red Regent's flagship leaves its berth."
+	if not again:
+		text += "\n(A boss. You can't escape from this fight.)"
+	if await _dialogs.choose(text, ["Fight the Red Regent", "Turn back"]) != 0:
+		return
+	if await _fight(SpaceData.BOSS) == "win":
+		_ship.done[id] = _state.day
+		if not again:
+			await _dialogs.message("The Red Regent has fallen. This sector is yours, Commander!")

@@ -67,6 +67,7 @@ $env:GODOT = "C:\path\to\Godot_v4.7.2-stable_win64.exe"
 & $env:GODOT --headless --path . --import                                  # ครั้งแรก / หลังเพิ่ม class_name ใหม่
 & $env:GODOT --headless --path . --script res://tests/cc_tests.gd          # combat
 & $env:GODOT --headless --path . --script res://tests/stage_tests.gd       # ด่าน ช่อง ร้าน/บอส เซฟ
+& $env:GODOT --headless --path . --script res://tests/space_tests.gd       # แผนที่อวกาศ ยาน สู้ยาน
 & $env:GODOT --headless --path . --script res://tests/event_tests.gd       # events
 & $env:GODOT --headless --path . --script res://tests/passive_tests.gd     # progression
 & $env:GODOT --headless --path . --script res://tools/ui_smoke.gd          # ui smoke

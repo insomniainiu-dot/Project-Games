@@ -90,7 +90,7 @@ func _main_board() -> void:
 	events.visit_mothership(player) # ฉากในยานของช่องปราสาท (ถ่ายรูปแล้วปิดเอง ไม่ต้องเดินออก)
 	await _shot("main_mothership", 2.0)
 	for c in root.get_children():
-		if c is CanvasLayer and c.layer == DerelictVisit.LAYER:
+		if c is MothershipVisit:
 			c.queue_free()
 	root.disable_3d = false
 	main.queue_free()

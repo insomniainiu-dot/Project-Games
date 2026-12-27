@@ -7,10 +7,6 @@ extends LanderKit
 const CAM := Vector3(0, 7.62, 24.84) # ไกลแต่เลนส์แคบ = ภาพแบนแบบ 2.5D
 const LOOK_Y := 1.85
 const FOV := 16.0
-const SPEED := 3.0
-const RUN := 4.9
-const BODY := 0.22 # รัศมีตัว
-const LANE := -0.3 # แนวทางเดินโล่งกลางห้อง (เดินอัตโนมัติใช้แนวนี้)
 const AREA := Rect2(-9.5, -3.7, 19.0, 6.5) # พื้นที่เดิน (x, z)
 
 ## จุดที่ใช้งานได้: pos = ป้ายลอย, at = จุดวัดระยะ, stand = ที่ยืนเมื่อสั่งให้เดินไปเอง
@@ -34,11 +30,6 @@ const BOXES: Array[Rect2] = [Rect2(-9.8, -3.7, 2.4, 1.35), Rect2(-4.15, -3.7, 1.
 	Rect2(5.9, -3.7, 2.5, 1.55), Rect2(8.2, -3.7, 1.7, 2.35), Rect2(-6.45, 1.15, 1.75, 0.5)]
 const ROUNDS: Array[Vector3] = [Vector3(-5.6, -2.75, 1.72), Vector3(5.7, 1.3, 0.95)]
 
-var camera: Camera3D
-var hero: ClassWalker3D
-var goal := "" # กำลังเดินไปจุดนี้เอง
-var _path: Array[Vector2] = []
-var _stuck := 0.0
 var _crew := {}
 var _orb: Node3D
 var _holo: MeshInstance3D
@@ -104,82 +95,6 @@ func stations() -> Dictionary:
 			side = Vector2(-0.7, 0.4)
 		out["talk:" + j] = {"pos": Vector3(at.x, 1.95, at.y), "at": at, "reach": 1.0, "stand": at + side}
 	return out
-
-
-## จุดที่อยู่ใกล้พอจะใช้ได้ ("" = ไม่มี)
-func nearest() -> String:
-	var me := Vector2(hero.position.x, hero.position.z)
-	var best := ""
-	var least := 0.0
-	var all := stations()
-	for id: String in all:
-		var d: float = me.distance_to(all[id].at) - float(all[id].reach)
-		if d < least:
-			least = d
-			best = id
-	return best
-
-
-## เดินไปที่จุดนั้นเอง (ผ่านแนวโล่งกลางห้อง)
-func walk_to(id: String) -> void:
-	var to: Vector2 = stations()[id].stand
-	goal = id
-	_stuck = 0.0
-	_path = [Vector2(hero.position.x, LANE), Vector2(to.x, LANE), to]
-
-
-func stop() -> void:
-	goal = ""
-	_path.clear()
-	hero.move("walk", false)
-
-
-## v = ทิศจากปุ่ม (x = ขวา, y = เข้าหากล้อง) คืน true เมื่อเดินเองถึงที่หมายในเฟรมนี้
-func step(v: Vector2, running: bool, delta: float) -> bool:
-	if v != Vector2.ZERO:
-		goal = ""
-		_path.clear()
-	elif goal != "":
-		return _step_path(delta)
-	if v != Vector2.ZERO:
-		_push(v * (RUN if running else SPEED) * delta)
-		hero.face(v)
-	hero.move("run" if running else "walk", v != Vector2.ZERO)
-	return false
-
-
-func _step_path(delta: float) -> bool:
-	var me := Vector2(hero.position.x, hero.position.z)
-	var left := RUN * delta
-	var to := _path[0]
-	var before := me
-	_push((to - me).limit_length(left))
-	me = Vector2(hero.position.x, hero.position.z)
-	if (to - before).length() > 0.02:
-		hero.face(to - before)
-	hero.move("run", true)
-	_stuck = _stuck + delta if me.distance_to(before) < left * 0.2 else 0.0
-	if me.distance_to(to) < 0.03:
-		_path.remove_at(0)
-		_stuck = 0.0
-	if not _path.is_empty() and _stuck < 0.4:
-		return false
-	var id := goal
-	var done := _path.is_empty()
-	stop()
-	var at: Vector2 = stations()[id].at
-	if at.distance_to(me) > 0.05:
-		hero.face(at - me)
-	return done
-
-
-func _push(by: Vector2) -> void:
-	var p := Vector2(hero.position.x, hero.position.z)
-	for d: Vector2 in [Vector2(by.x, 0), Vector2(0, by.y)]: # แยกแกน ให้ไถลไปตามขอบได้
-		if not _solid(p + d):
-			p += d
-	hero.position.x = p.x
-	hero.position.z = p.y
 
 
 func _solid(p: Vector2) -> bool:

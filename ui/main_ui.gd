@@ -20,7 +20,7 @@ var dialogs: Dialogs
 var equip_window: EquipWindow
 var passive_window: PassiveWindow
 var _passive_button: Button
-var _travel_button: Button # ย้ายด่าน (โชว์เฉพาะตอนยืนที่จุดเริ่มของด่าน)
+var _travel_button: Button # ขึ้นยาน (โชว์เฉพาะตอนยืนที่จุดเริ่มของด่าน)
 
 var _dice_label: Label
 var _steps_label: Label
@@ -57,7 +57,7 @@ func build() -> void:
 	_passive_button = _button("Passive", "passive", row)
 	_passive_button.pressed.connect(passive_requested.emit)
 
-	_travel_button = _button("", "travel", ui)
+	_travel_button = _button("Take off", "travel", ui)
 	_travel_button.position = Vector2(16, 114)
 	_travel_button.modulate = Color(1.2, 1.08, 0.7)
 	_travel_button.visible = false
@@ -125,10 +125,9 @@ func set_controls_enabled(enabled: bool) -> void:
 	_travel_button.disabled = not enabled
 
 
-## ปุ่มย้ายด่าน ("" = ซ่อน)
-func set_travel(title: String) -> void:
-	_travel_button.text = "Go to " + title
-	_travel_button.visible = title != ""
+## ปุ่มขึ้นยานออกไปแผนที่อวกาศ
+func set_travel(on: bool) -> void:
+	_travel_button.visible = on
 
 
 ## ปุ่ม Passive บอกแต้มที่ยังไม่ได้ใช้ (เรืองทองเมื่อมีแต้ม)

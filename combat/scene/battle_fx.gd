@@ -40,12 +40,13 @@ func _quad(kind: String, pos: Vector3, size: int, colors: Array, dir: float, glo
 
 
 ## เล่นครั้งเดียว · size = กว้างกี่พิกเซล (เลขคู่) · dir = -1 กลับซ้ายขวา
-func burst(kind: String, pos: Vector3, size: int, time: float, colors: Array, dir := 1.0, glow := 1.7) -> void:
+func burst(kind: String, pos: Vector3, size: int, time: float, colors: Array, dir := 1.0, glow := 1.7) -> MeshInstance3D:
 	var mi := _quad(kind, pos, size, colors, dir, glow)
 	var m: ShaderMaterial = mi.material_override
 	var tw := mi.create_tween()
 	tw.tween_method(func(v: float) -> void: m.set_shader_parameter("t", v), 0.0, 1.0, time)
 	tw.tween_callback(mi.queue_free)
+	return mi
 
 
 func keep(kind: String, pos: Vector3, size: int, colors: Array, dir := 1.0, glow := 1.7) -> MeshInstance3D:
@@ -140,6 +141,7 @@ uniform float dir = 1.0;
 uniform float glow = 1.7;
 uniform float thick = 2.0;
 uniform float seed = 0.0;
+uniform vec2 oval = vec2(1.25, 1.0); // รูปทรงของโล่
 uniform vec3 c0 : source_color = vec3(1.0);
 uniform vec3 c1 : source_color = vec3(0.6);
 uniform vec3 c2 : source_color = vec3(0.2);
@@ -173,7 +175,7 @@ void fragment() {
 		float w = thick * (1.0 - t), x = (p.x + R) / size, head = smoothstep(0.0, 0.25, t) * 1.05, tail = smoothstep(0.2, 1.0, t);
 		if (abs(p.y) < w + 0.5 && x < head && x > tail * 0.9) { a = 1.0; col = abs(p.y) < max(w * 0.45, 0.6) ? c0 : c1; }
 	} else if (kind == 4) { // โล่พลังรังผึ้ง
-		float g = R * mix(0.72, 0.94, smoothstep(0.0, 0.25, t)); vec2 e = p; e.x *= 1.25; float d = length(e);
+		float g = R * mix(0.72, 0.94, smoothstep(0.0, 0.25, t)); vec2 e = p * oval; float d = length(e);
 		if (d < g) {
 			vec2 u = p / 7.0; vec2 s = vec2(1.0, 1.732); vec2 ha = mod(u, s) - s * 0.5, hb = mod(u - s * 0.5, s) - s * 0.5; vec2 q = dot(ha, ha) < dot(hb, hb) ? ha : hb; q = abs(q);
 			float hex = max(q.x, dot(q, vec2(0.5, 0.866))), fade = 1.0 - smoothstep(0.45, 1.0, t);

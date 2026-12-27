@@ -1,5 +1,5 @@
 class_name LanderKit
-extends ShipKit
+extends WalkRoom
 ## ยานลงจอดใน hideout แบบ 2.5D: ภาพพิกเซลวาดมือแยกชิ้น ตั้งซ้อนกันเป็นชั้น (มองจากท้ายยาน) มีกลไกขยับ และขั้นตอนบินออก
 ##   _build_lander() สร้างที่ LANDER · _run_lander(now, delta) ขยับทุกเฟรม · ฉากบินออกเรียกฟังก์ชันท้ายไฟล์ตามจังหวะ
 ## พิกัดของชิ้นยานวัดจากพื้นใต้ยาน (+z = ท้ายยานหันหากล้อง) ภาพทั้งหมดมาจาก scripts/tools/gen_lander_art.gd

@@ -11,6 +11,7 @@ Engine: **Godot 4.7.x, GDScript (typed)**, renderer Forward+ (D3D12 บน Windo
           signal/ผลลัพธ์            │ intent (เช่น roll, choose(index))
 ┌───────────────┴──────────────────▼───────────────┐
 │ LOGIC (กติกา)  game/ board/(ส่วนกติกา) combat/    │   lane: board, combat, econ, events, prog, ai
+  space/                   การต่อสู้ของยาน: ship_battle (กติกา pure), ship_ai, ship_stage (ฉาก), ship_battle_ui
 │ pure เท่าที่ทำได้ · RNG ส่งเข้ามา · test ได้ headless │
 └───────────────▲──────────────────────────────────┘
 ┌───────────────┴──────────────────────────────────┐
@@ -43,12 +44,14 @@ game/
   events/                  handler ของช่องใหม่ ๆ (events)
   progression/             อาชีพ, job level, เปลี่ยนอาชีพ (prog)
   ai/                      CPU บนกระดาน (ai)
+  space/                   แผนที่อวกาศ: ข้อมูล+ตัวเลขสมดุล (space_data), ยานของผู้เล่น (ship_state, เซฟใน GameState.ship), หน้าควบคุม (space_visit), อู่ (shipyard_window), สำรวจซากยาน (wreck_visit)
+  room_visit.gd            หน้าควบคุมของห้องที่เดินเองได้ ใช้ร่วมกันโดย mothership_visit และ space/wreck_visit (events)
   *.gd                     ไฟล์เดิม (เจ้าของตาม WORKFLOW ข้อ 2)
 board/                     ผังกระดาน + การเดิน (board)
 combat/                    การต่อสู้ (combat)
 ui/                        หน้าจอ (ui)
 view2d/                    ฉากและสไปรต์ 2D ต้นทางของทุกโหมด (art)
-world/                     ภาพกระดานหลัก (stage_view, desert_*, ship_*), โถงยานแม่ (mothership_hall, lander_kit), ฉากบินออก (flight_kit), ดาดฟ้ารุ่นก่อนสำหรับแล็บ (scenery), แสงและ shader กลาง (scene_lighting) + ตัวแสดงผล 2D-HD (hd2d_renderer) (art)
+world/                     ภาพกระดานหลัก (stage_view, desert_*, ship_*), ห้องที่เดินเองได้ (walk_room → โถงยานแม่ mothership_hall + lander_kit, ซากยาน wreck_hall), ฉากบินออก (flight_kit), แผนที่อวกาศ (space/star_map, space/space_kit), ดาดฟ้ารุ่นก่อนสำหรับแล็บ (scenery), แสงและ shader กลาง (scene_lighting) + ตัวแสดงผล 2D-HD (hd2d_renderer) (art)
 scenes/ scripts/ shaders/ ฉากในยานที่เดินได้: Mothership / ยานร้าง (art) — ดู SHIP_INTERIOR.md
 art/                       เท็กซ์เจอร์ placeholder + วัสดุของยาน (art)
 characters/ monsters/ textures/ assets/   ไฟล์ภาพ (art)
@@ -85,6 +88,7 @@ docs/                      เอกสาร (docs) · docs/sessions/ (ทุ�
 - ผลลัพธ์การต่อสู้ (Dictionary) อย่างน้อยต้องมี:
   `{ "winner": "a"|"b"|"draw"|"fled", "hp_a": int, "hp_b": int, "exp": int, "gold": int, "drops": Array, "log": Array }`
 - PvP ใช้รูปแบบเดียวกัน (`a`, `b` เป็นผู้เล่นทั้งคู่) → บทลงโทษ Plunder ทำโดย lane `combat` แล้วคืนผลเป็น `{ "plunder": {"type": String, ...} }`
+- ยานใช้คู่ของตัวเอง: `ShipState.battle_config()` → `ShipBattleUI.start()` → `ShipState.apply_result()` (ไม่ผ่าน `CCBridge` เพราะเป็นค่าของยาน ไม่ใช่ตัวละคร)
 
 ### 4.2 ผลของช่อง (`events` เป็นศูนย์กลาง)
 - เป้าหมาย: registry — `TileEvents.register(tile_type: String, handler: Callable)` โดย handler เป็น `func(player: PlayerStats, cell: Vector2i) -> void` (coroutine ได้)

@@ -17,6 +17,7 @@ var _dialogs: Dialogs
 var _shops: Shops
 var _home: HomeServices
 var passive_window: PassiveWindow # main.gd ใส่ให้ (เปิดจากลูกกลมในโถงยานแม่)
+var fly: Callable # main.gd ใส่ให้: await fly.call() = ออกไปแผนที่อวกาศ (ขึ้นยานจากโถงยานแม่)
 
 
 func setup(state: GameState, board: Board, piece: Node, dialogs: Dialogs, shops: Shops) -> void:
@@ -103,8 +104,10 @@ func visit_mothership(player: PlayerStats) -> void:
 		windows.equip = _shops.equip_window
 	if passive_window != null:
 		windows.passive = passive_window
-	await visit.run(player, _state, _dialogs, _home, _spar, windows)
+	var flew: bool = await visit.run(player, _state, _dialogs, _home, _spar, windows)
 	_state.notify()
+	if flew and fly.is_valid():
+		await fly.call()
 
 
 ## ห้องจำลองในโถงยาน: สู้เต็มระบบแต่ไม่มีผลกับตัวจริง (HP / ไอเทม / เงิน / Karma ไม่เปลี่ยน)
@@ -320,7 +323,7 @@ func _visit_town(player: PlayerStats, id: Vector2i) -> void:
 		if player.towns.size() == GameData.TOWNS.size():
 			await _dialogs.message("Every stage is clear! You saved the kingdom in %d days!" % _state.day)
 		elif player.freed_in(player.stage) == GameData.stage_towns(player.stage).size():
-			await _dialogs.message("%s is clear! (Day %d)\nGo back to %s and press the stage button to travel to %s." % [GameData.STAGES[player.stage].title,
+			await _dialogs.message("%s is clear! (Day %d)\nGo back to %s and take off to fly to %s." % [GameData.STAGES[player.stage].title,
 				_state.day, GameData.STAGES[player.stage].home, GameData.STAGES[GameData.next_stage(player.stage)].title])
 
 
