@@ -19,10 +19,12 @@ func build(board: Board) -> void:
 	_board = board
 	setup_mood(mood_name, 42)
 	RenderingServer.directional_soft_shadow_filter_set_quality(RenderingServer.SHADOW_QUALITY_SOFT_HIGH)
+	_find_stands(board)
 	_build_environment()
 	_build_camera()
 	_build_sand(26.0, 60.0, 46.0)
 	_build_surroundings()
+	_build_stands()
 	_build_paving()
 	_scatter()
 	_build_cloud_shadows()
@@ -73,15 +75,21 @@ func _ground(gx: float, gy: float) -> Vector3:
 func _put(n: String, gx: float, gy: float, flip := 1.0, grow := 1.0) -> MeshInstance3D:
 	var tex: Texture2D = load("res://art/desert/%s.png" % n)
 	var limit := _board.max_height(gx, gy, tex.get_width() * PIXEL * grow * 0.5)
-	return _prop(n, _ground(gx, gy), flip, minf(grow, maxf(limit, 0.2) / (tex.get_height() * PIXEL)))
+	var p := _prop(n, _ground(gx, gy), flip, minf(grow, maxf(limit, 0.2) / (tex.get_height() * PIXEL)))
+	p.visible = _standing or not _taken(gx, gy, tex.get_width() * PIXEL * grow * 0.4)
+	return p
 
 
 func _lantern(gx: float, gy: float) -> void:
+	if _taken(gx, gy) and not _standing:
+		return
 	var l := _put("lantern", gx, gy)
 	_light(l.position + Vector3(0, 0.8, 0.3), Color(1.0, 0.6, 0.28), 1.5, 3.2)
 
 
 func _fire(gx: float, gy: float, energy := 2.6) -> void:
+	if _taken(gx, gy) and not _standing:
+		return
 	_flame_light(_put("brazier", gx, gy), 0.6, energy, 4.0)
 
 
@@ -134,7 +142,7 @@ func _build_surroundings() -> void:
 	_label(_w(9, -2) + Vector3(0, 3.98, -4.3), "MOTHERSHIP", 34)
 
 	# ร้านอาวุธ (หลังช่อง Smithy) และที่พักลูกเรือ
-	_house(4.0, -2.3, 2.4, 1.7, "ARMORY")
+	_house(4.0, -2.3, 2.4, 1.7, "ARMORY" if _board.type_of(Vector2i(4, 0)) == "smithy" else "")
 	_fire(5.6, -1.5, 3.2)
 	_put("crates", 2.3, -1.6)
 	_house(14.2, -2.3, 2.2, 1.6, "CREW")
@@ -177,8 +185,9 @@ func _build_surroundings() -> void:
 	_light(_w(8.2, 9.2) + Vector3(0, 0.7, 0.4), Color(1.0, 0.62, 0.32), 1.6, 2.8)
 	_put("crates", 10.1, 9.05)
 	_put("jars", 10.9, 9.2, -1.0)
-	_label(_w(8.4, 9.1) + Vector3(0, 1.95, 0.05), "SUPPLY", 26)
-	_bunting(_w(6.8, 9.0) + Vector3(0, 1.75, 0), _w(11.2, 9.0) + Vector3(0, 1.75, 0))
+	if _board.type_of(Vector2i(9, 10)) == "shop":
+		_label(_w(8.4, 9.1) + Vector3(0, 1.95, 0.05), "SUPPLY", 26)
+		_bunting(_w(6.8, 9.0) + Vector3(0, 1.75, 0), _w(11.2, 9.0) + Vector3(0, 1.75, 0))
 
 	# ลานกระดูกและหินผา
 	_put("spire", 15.8, 9.0, 1.0, 1.2)
@@ -244,18 +253,71 @@ func _town(side: float, cell: Vector2i) -> void:
 	var a := _w(x + side * 0.9, 3.9) + Vector3(0, 2.7, 0)
 	var b := _w(x + side * 5.4, 5.2) + Vector3(0, 2.4, 0)
 	_bunting(a if side > 0.0 else b, b if side > 0.0 else a)
-	_label(_w(x + side * 0.2, 4.35) + Vector3(0, 2.15, 0), String(GameData.TOWNS[cell].name).to_upper(), 30)
+	if _board.towns.has(cell): # หมู่บ้านนี้มีบอสคุมในเกมนี้
+		_label(_w(x + side * 0.2, 4.35) + Vector3(0, 2.15, 0), String(GameData.TOWNS[_board.towns[cell]].name).to_upper(), 30)
+
+
+# ================================================================ ร้านและเมืองที่สุ่มที่ได้
+var _standing := false # กำลังวางของของแผงร้านเอง
+
+
+func _build_stands() -> void:
+	_standing = true
+	for cell: Vector2i in _board.tile_types:
+		var type := _board.type_of(cell)
+		if type in ["shop", "smithy", "town"] and not BoardPlaces.has_own_scenery("desert", cell, type):
+			var at := BoardPlaces.stand("desert", cell)
+			match type:
+				"shop": _shop_tent(at.x, at.y)
+				"smithy": _forge(at.x, at.y)
+				"town": _town_gate(at.x, at.y, GameData.TOWNS[_board.towns[cell]].name)
+	_standing = false
+
+
+func _shop_tent(gx: float, gy: float) -> void:
+	var tent := _put("tent", gx - 0.1, gy, -1.0, 0.8)
+	_put("jars", gx + 1.0, gy + 0.2, -1.0)
+	_light(_w(gx, gy) + Vector3(0, 0.7, 0.5), Color(1.0, 0.62, 0.32), 1.6, 2.8)
+	_label(tent.position + Vector3(0, (tent.mesh as QuadMesh).size.y + 0.02, 0.05), "SUPPLY", 26)
+
+
+## เตาหลอมก่อหิน ช่องไฟกลางเตา ปล่องควัน
+func _forge(gx: float, gy: float) -> void:
+	var p := _w(gx, gy)
+	_wall(Vector3(1.5, 1.1, 0.5), p + Vector3(-0.1, 0.55, 0), BRICK, PIXEL)
+	_wall(Vector3(1.66, 0.24, 0.62), p + Vector3(-0.1, 1.1, 0), RELIEF_SMALL, PIXEL)
+	if _board.max_height(gx, gy, 0.8) > 1.8: # ปล่องไม่บังช่องแถวบน
+		_wall(Vector3(0.55, 0.62, 0.4), p + Vector3(-0.4, 1.5, -0.05), BRICK, PIXEL)
+	_wall(Vector3(17 * PIXEL, 27 * PIXEL, 0.08), p + Vector3(-0.1, 0.52, 0.24), WINDOW, PIXEL, true)
+	_light(p + Vector3(-0.1, 0.6, 0.8), Color(1.0, 0.5, 0.2), 2.0, 2.8)
+	_put("crates", gx + 0.95, gy + 0.1)
+	_label(p + Vector3(0.3, 1.42, 0.3), "ARMORY", 26)
+
+
+## ซุ้มประตูเมืองหลังบอส
+func _town_gate(gx: float, gy: float, title: String) -> void:
+	var p := _w(gx, gy)
+	for s: float in [-1.0, 1.0]:
+		_wall(Vector3(0.42, 1.75, 0.42), p + Vector3(s * 0.95, 0.87, 0), BRICK, PIXEL)
+		_wall(Vector3(0.56, 0.3, 0.56), p + Vector3(s * 0.95, 0.12, 0), RELIEF_SMALL, PIXEL)
+		_light(p + Vector3(s * 0.95, 1.0, 0.6), Color(1.0, 0.6, 0.28), 1.2, 2.2)
+	_wall(Vector3(2.5, 0.36, 0.5), p + Vector3(0, 1.9, 0), RELIEF_SMALL, PIXEL)
+	_label(p + Vector3(0, 1.92, 0.3), title.to_upper(), 28)
 
 
 func _ruin(gx: float, gy: float, n: int, h: float) -> void:
 	for i in n:
 		var x := gx + i * 0.55
+		if _taken(x, gy):
+			continue
 		var hh := minf(h * _rng.randf_range(0.4, 1.0), _board.max_height(x, gy, 0.3))
 		var b := _wall(Vector3(0.62, hh + 0.4, 0.5), _w(x, gy) + Vector3(0, hh * 0.5 - 0.2, 0), BRICK, PIXEL)
 		b.rotation_degrees = Vector3(0, _rng.randf_range(-3, 3), _rng.randf_range(-2, 2))
 
 
 func _column(gx: float, gy: float, h: float) -> void:
+	if _taken(gx, gy):
+		return
 	var p := _w(gx, gy)
 	_wall(Vector3(0.75, 0.36, 0.75), p + Vector3(0, 0.1, 0), RELIEF_SMALL, PIXEL)
 	_wall(Vector3(0.5, h, 0.5), p + Vector3(0, h * 0.5, 0), BRICK, PIXEL)
@@ -295,7 +357,7 @@ func _scatter() -> void:
 	var groups := {}
 	for i in 420:
 		var g := Vector2(_rng.randf_range(-5.5, 22.5), _rng.randf_range(-3.6, 13.0))
-		if _board.near_tile(g, 0.78) or absf(g.x - 9.0) < 2.2 and absf(g.y - 2.5) < 1.5:
+		if _board.near_tile(g, 0.78) or _taken(g.x, g.y, 0.0) or absf(g.x - 9.0) < 2.2 and absf(g.y - 2.5) < 1.5:
 			continue
 		if _noise.get_noise_2d(g.x * 9.0, g.y * 9.0) < -0.05:
 			continue

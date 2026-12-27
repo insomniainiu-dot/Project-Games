@@ -228,6 +228,21 @@ func _build_citadel(c: Vector3) -> void:
 		_light(c + Vector3(x, floor_y + 0.8, 2.6), Color(1.0, 0.62, 0.28), 1.3, 2.8)
 
 
+## ที่ตั้งแผงร้าน/ซุ้มประตูของช่องที่สุ่มได้ (พิกัดกริด) ของตกแต่งทั่วไปหลบให้
+var _stands: Array[Vector2] = []
+
+
+func _find_stands(board: Board) -> void:
+	for cell: Vector2i in board.tile_types:
+		var type := board.type_of(cell)
+		if type in ["shop", "smithy", "town"] and not BoardPlaces.has_own_scenery(board.stage, cell, type):
+			_stands.append(BoardPlaces.stand(board.stage, cell))
+
+
+func _taken(gx: float, gy: float, half := 0.5) -> bool:
+	return _stands.any(func(s: Vector2): return absf(gx - s.x) < 1.15 + half and gy > s.y - 0.8 and gy < s.y + 0.5)
+
+
 func _label(pos: Vector3, text: String, size: int) -> void:
 	var l := Label3D.new()
 	l.text = text

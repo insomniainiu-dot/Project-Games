@@ -34,7 +34,7 @@ func _shot(name: String, wait := 1.2) -> void:
 func _open(path: String) -> Node:
 	var t := Time.get_ticks_msec()
 	var scene: Node = load(path).instantiate()
-	if _look >= 0:
+	if _look >= 0 and "look" in scene: # กระดานหลักมีภาพแบบเดียว
 		scene.look = _look
 	root.add_child(scene)
 	print("%s ready in %d ms" % [path, Time.get_ticks_msec() - t])
@@ -82,7 +82,7 @@ func _main_board() -> void:
 		ui.set_steps_text("")
 		print("walked to ", player.tile, " ", (_find(main, Board) as Board).type_of(player.tile))
 	await _shot("main_walked")
-	var town: Vector2i = GameData.TOWNS.keys()[1]
+	var town: Vector2i = (_find(main, Board) as Board).towns.keys()[1]
 	events._piece.place(town)
 	await _shot("main_town")
 	events.town_freed.emit(town)

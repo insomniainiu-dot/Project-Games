@@ -11,6 +11,7 @@ func _init() -> void:
 	_player()
 	_save()
 	_build()
+	_places()
 	_hall()
 	print("\nStage tests: %d passed, %d failed" % [_passed, _failed])
 	quit(1 if _failed > 0 else 0)
@@ -126,9 +127,54 @@ func _build() -> void:
 		var count := {}
 		for c in b.tile_types:
 			count[b.tile_types[c]] = int(count.get(b.tile_types[c], 0)) + 1
-		check(b.tile_types.values().all(func(t): return StageView.TILE_ART.has(t)), "%s: every tile type has art" % id)
-		check(count.town == 2 and count.battle > 15 and count.event > 10 and count.item > 5, "%s: a mix of tile types %s" % [id, count])
+		var special: Dictionary = GameData.STAGES[id].special
+		check(b.tile_types.keys().all(func(c): return b.type_of(c) == special.get(c, "mystery")), "%s: only special tiles are known in advance %s" % [id, count])
+		check(count.town == 2 and count.shop == 1 and count.smithy == 1, "%s: shops and boss towns are shown" % id)
+		var shown: Array = special.values() + GameData.TILE_PATTERN + ["boss"]
+		check(shown.all(func(t): return StageView.TILE_ART.has(t)), "%s: every tile face has art" % id)
 		b.free()
+
+
+## ร้านและบอสสุ่มที่ทุกเกม (board/board_places.gd)
+func _places() -> void:
+	print("- random shops and bosses")
+	for id: String in GameData.STAGES:
+		var start := BoardPlaces.pick(id, 0)
+		check(start.special == GameData.STAGES[id].special and start.towns.keys() == GameData.stage_towns(id), "%s: seed 0 keeps the default places" % id)
+		check(str(BoardPlaces.pick(id, 77)) == str(BoardPlaces.pick(id, 77)), "%s: the same seed gives the same places" % id)
+		var cells := {}
+		for c in Board.layout(id):
+			cells[c] = true
+		var bad := 0
+		var fell_back := 0
+		var used := {}
+		for s in range(1, 201):
+			var p := BoardPlaces.pick(id, s)
+			var kinds: Array = p.special.values()
+			var spots: Array = p.special.keys().filter(func(c): return p.special[c] in ["shop", "smithy", "town"])
+			fell_back += int(p.special == GameData.STAGES[id].special)
+			var ok := kinds.count("shop") == 1 and kinds.count("smithy") == 1 and kinds.count("town") == 2 and kinds.count("castle") == 1
+			var ids: Array = p.towns.values()
+			ids.sort()
+			var want: Array = GameData.stage_towns(id)
+			want.sort()
+			ok = ok and ids == want and p.towns.keys().all(func(c): return p.special[c] == "town")
+			for c in spots:
+				used[c] = true
+				ok = ok and cells.has(c) and BoardPlaces.sites(id, p.special[c]).has(c)
+				var steps := BoardPlaces._steps(cells, c)
+				ok = ok and steps[Board.start_tile(id)] >= (BoardPlaces.BOSS_FROM_START if p.special[c] == "town" else BoardPlaces.SHOP_FROM_START)
+				ok = ok and spots.all(func(o): return o == c or steps[o] >= BoardPlaces.APART)
+			bad += int(not ok)
+		check(bad == 0 and fell_back < 3, "%s: 200 games all have fair places (%d bad, %d default, %d different tiles)" % [id, bad, fell_back, used.size()])
+		check(used.size() >= 14, "%s: places vary between games" % id)
+	var s := GameState.new()
+	s.board_seed = 2147483647
+	var t := GameState.new()
+	check(SaveGame.apply(t, JSON.parse_string(JSON.stringify(SaveGame.to_dict(s)))) and t.board_seed == s.board_seed, "the places survive a save")
+	var old := SaveGame.to_dict(s)
+	old.erase("board_seed")
+	check(SaveGame.apply(t, old) and t.board_seed == 0, "an older save keeps the default places")
 
 
 # ================================================================ โถงยานแม่ (game/home_services.gd, world/mothership_hall.gd)

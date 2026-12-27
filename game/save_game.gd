@@ -24,7 +24,7 @@ static func to_dict(state: GameState) -> Dictionary:
 	for id in p.all_gear():
 		if ItemDB.is_instance(id):
 			instances[id] = ItemDB.record(id)
-	return {"version": VERSION, "day": state.day, "player": p.to_dict(), "items": instances}
+	return {"version": VERSION, "day": state.day, "board_seed": state.board_seed, "player": p.to_dict(), "items": instances}
 
 
 ## เขียนทับ state ด้วยข้อมูลเซฟ (แก้ในที่ ไม่สร้าง object ใหม่ — ระบบอื่นถือ reference ไว้อยู่)
@@ -36,6 +36,7 @@ static func apply(state: GameState, data: Dictionary) -> bool:
 	for id in items:
 		ItemDB.restore(id, items[id])
 	state.day = int(data.get("day", 1))
+	state.board_seed = int(data.get("board_seed", 0)) # เซฟก่อนมีการสุ่ม: ร้านและบอสอยู่ที่เดิม
 	state.player.from_dict(data.player)
 	if v < 3:
 		_migrate_board(state.player)
@@ -79,10 +80,19 @@ static func load_into(state: GameState, path := PATH) -> bool:
 
 ## วันที่ในเซฟ (แสดงในปุ่ม Continue) — 0 = อ่านไม่ได้
 static func saved_day(path := PATH) -> int:
+	return _peek("day", path)
+
+
+## board_seed ในเซฟ (main.gd สร้างกระดานของเซฟไว้ก่อนถาม Continue) — 0 = ตำแหน่งตั้งต้น
+static func saved_board_seed(path := PATH) -> int:
+	return _peek("board_seed", path)
+
+
+static func _peek(key: String, path: String) -> int:
 	if not has_save(path):
 		return 0
 	var data = JSON.parse_string(FileAccess.get_file_as_string(path))
-	return int(data.get("day", 0)) if typeof(data) == TYPE_DICTIONARY else 0
+	return int(data.get(key, 0)) if typeof(data) == TYPE_DICTIONARY else 0
 
 
 static func delete(path := PATH) -> void:

@@ -26,19 +26,19 @@
 |---|---|---|
 | `core` | `project.godot`, `main.gd`, `main.tscn`, `game_data.gd`, `game/game_state.gd`, `game/save_game.gd`, `game/core/**`, `.gitignore`, `.gitattributes`, `.editorconfig`, `icon.svg` | logic ของระบบอื่น |
 | `board` | `board/**`, `game/turn_manager.gd`, `game/match/**` (ผู้เล่นหลายคน, สัปดาห์, อันดับ, เงื่อนไขชนะ), `dice.gd`, `tests/board_*`, `tools/board_*` | |
-| `combat` | `combat/**`, `dice_duel/**`, `battle.gd`, `tests/cc_tests.gd`, `tests/dd_tests.gd`, `tests/combat_*`, `tools/cc_simulate.gd`, `tools/dd_simulate.gd` | |
+| `combat` | `combat/**`, `tests/cc_tests.gd`, `tests/combat_*`, `tools/cc_simulate.gd` | |
 | `econ` | `game/shops.gd`, `game/item_db.gd`, `game/faction_shop.gd`, `game/overclock.gd`, `game/economy/**` (อาณานิคม, ลงทุน, ภาษี, ทรัพย์สินรวม), `tests/econ_*` | |
 | `events` | `game/tile_events.gd`, `game/derelict_visit.gd`, `game/event_data.gd`, `game/event_runner.gd`, `game/events/**`, `tests/event_tests.gd`, `tests/events_*`, `tools/event_sim.gd`, `tools/faction_sim.gd` | |
 | `prog` | `game/passive_tree.gd`, `player_stats.gd`, `game/progression/**` (อาชีพ, เลเวล, เปลี่ยนอาชีพ), `tests/passive_tests.gd`, `tests/prog_*` | |
 | `ai` | `game/ai/**` (CPU บนกระดาน: ตัดสินใจเดิน/ซื้อ/ลงทุน/ขโมย), `tests/ai_*`, `tools/ai_*` | AI ในการต่อสู้เป็นของ `combat` |
 | `ui` | `ui/**`, `hud.gd`, `dialogs.gd`, `equip_window.gd`, `tools/ui_smoke.gd`, `tests/ui_*` | |
-| `art` | `world/**`, `view2d/**`, `scenes/**`, `scripts/**`, `shaders/**`, `art/**`, `characters/**`, `monsters/**`, `textures/**`, `assets/**`, `witch*`, `castle_sheet*`, `tools/art_lab.*`, `tools/dock_lab.*`, `.claude/skills/hd2d-cutout-character/**` | |
+| `art` | `world/**`, `view2d/**`, `scenes/**`, `scripts/**`, `shaders/**`, `art/**`, `characters/**`, `monsters/**`, `textures/**`, `assets/**`, `witch*`, `tools/art_lab.*`, `tools/dock_lab.*`, `.claude/skills/hd2d-cutout-character/**` | |
 | `docs` | `CLAUDE.md`, `docs/**` (ยกเว้น `docs/sessions/**` ซึ่งทุก session เขียนไฟล์ของตัวเองได้) | |
 
 กติกาเพิ่ม:
 - **ไฟล์ใหม่** ต้องสร้างในโฟลเดอร์ของ lane ตัวเองเท่านั้น ถ้าไม่รู้ว่าควรอยู่ lane ไหน → ถามคน ก่อนสร้าง
 - ไฟล์ที่ไม่อยู่ในตารางนี้ = เป็นของ `core` จนกว่าจะมีการจัดสรรใหม่ (แก้ตารางนี้ผ่าน lane `docs`)
-- ไฟล์ที่ root (`battle.gd`, `hud.gd`, ฯลฯ) เป็นของเก่า — lane เจ้าของย้ายเข้าโฟลเดอร์ตัวเองได้ (ใช้ `git mv` และย้าย `.uid` ไปด้วย)
+- ไฟล์ที่ root (`hud.gd`, `dialogs.gd`, ฯลฯ) เป็นของเก่า — lane เจ้าของย้ายเข้าโฟลเดอร์ตัวเองได้ (ใช้ `git mv` และย้าย `.uid` ไปด้วย)
 
 ## 3. การ Claim งาน (ทำก่อนแก้โค้ดทุกครั้ง)
 

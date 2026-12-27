@@ -8,6 +8,7 @@ signal changed
 
 var player := PlayerStats.new()
 var day := 1
+var board_seed := 0 ## ตำแหน่งร้านและบอสของเกมนี้ (BoardPlaces) สุ่มตอนเริ่มเกมใหม่ · 0 = ตำแหน่งตั้งต้น
 
 
 func notify() -> void:

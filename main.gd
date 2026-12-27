@@ -1,18 +1,14 @@
 extends Node
 ## ฉากหลักของเกมกระดาน: ประกอบระบบต่าง ๆ เข้าด้วยกันเท่านั้น
 ## ตัวระบบอยู่ในไฟล์ของแต่ละส่วน:
-##   world/  stage_view.gd (ภาพของกระดาน — ที่ใช้อยู่): desert_world.gd (ด่าน 1 ทะเลทราย), ship_world.gd (ด่าน 2 ในยาน), board_camera.gd,
-##           desert_kit.gd / ship_kit.gd (ชิ้นส่วนฉาก) · hd2d_renderer.gd (แสดงฉาก view2d เป็น 2D-HD)
-##   view2d/ view2d_board.gd (ผังภาพ 2D ของกระดาน เปิดดูแยกได้ ยังเป็นภาพแฟนตาซี)
-##   board/  board.gd (ผังกระดานของแต่ละด่าน), board_walker.gd (เดิน + เลือกทาง)
+##   world/  stage_view.gd (ภาพของกระดาน): desert_world.gd (ด่าน 1 ทะเลทราย), ship_world.gd (ด่าน 2 ในยาน), board_camera.gd,
+##           desert_kit.gd / ship_kit.gd (ชิ้นส่วนฉาก)
+##   board/  board.gd (ผังกระดานของแต่ละด่าน), board_places.gd (สุ่มที่ร้าน/บอส), board_walker.gd (เดิน + เลือกทาง)
 ##   game/   game_state.gd, turn_manager.gd (ลำดับเทิร์น), tile_events.gd (เหตุการณ์บนช่อง), shops.gd
 ##   ui/     main_ui.gd (ปุ่ม/ลูกเต๋า/HUD/กล่องข้อความ)
 ## ย้ายด่าน: ยืนที่จุดเริ่มของด่าน (ปราสาท / สะพานเดินเรือ) แล้วกดปุ่ม "Go to Stage ..."
 
 const FADE := 0.45
-
-## DIORAMA_3D = ทะเลทราย / ในยาน จาก StageView (ค่าปกติ), HD_2D / FLAT_2D = ภาพจาก view2d/ ธีมแฟนตาซีเดิม
-@export var look := HD2DRenderer.Look.DIORAMA_3D
 
 var state := GameState.new()
 var _ui: MainUI
@@ -20,8 +16,7 @@ var _events: TileEvents
 var _walker: BoardWalker
 var _turns: TurnManager
 var _board: Board
-var _view: Node  # ภาพของกระดาน: StageView หรือ View2DBoard (ฟังก์ชันชุดเดียวกัน)
-var _hd2d: HD2DRenderer # มีเฉพาะ look = HD_2D
+var _view: StageView # ภาพของกระดาน
 var _piece: Node # ตัวหมากของผู้เล่น สร้างโดย _view (ARCHITECTURE 4.3)
 var _curtain: ColorRect
 var _curtain_text: Label
@@ -29,6 +24,7 @@ var _curtain_text: Label
 
 func _ready() -> void:
 	randomize()
+	state.board_seed = SaveGame.saved_board_seed() if SaveGame.has_save() else _new_board_seed()
 	_build_stage()
 
 	# ---- UI
@@ -53,6 +49,8 @@ func _ready() -> void:
 	_events.setup(state, _board, _piece, ui.dialogs, shops)
 	_events.passive_window = ui.passive_window
 	_events.town_freed.connect(func(cell: Vector2i): _view.remove_guard(cell))
+	_events.tile_revealed.connect(func(cell: Vector2i, type: String): _view.reveal_tile(cell, type))
+	_events.tile_hidden.connect(func(cell: Vector2i): _view.hide_tile(cell))
 	_walker = BoardWalker.new()
 	add_child(_walker)
 	_walker.setup(_board, ui)
@@ -71,23 +69,16 @@ func _ready() -> void:
 # ================================================================ ด่าน
 ## สร้างกระดานและภาพของด่านที่ผู้เล่นอยู่ (ทิ้งของเดิม)
 func _build_stage() -> void:
-	for old: Node in [_hd2d, _view, _board]:
+	for old: Node in [_view, _board]:
 		if old != null:
 			remove_child(old)
 			old.queue_free()
-	_hd2d = null
-	var rng := RandomNumberGenerator.new()
-	rng.seed = 42 # ให้ของตกแต่งอยู่ที่เดิมทุกครั้ง
 	_board = Board.new()
 	add_child(_board)
-	_board.build(state.player.stage)
-	_view = StageView.new() if look == HD2DRenderer.Look.DIORAMA_3D else View2DBoard.new()
+	_board.build(state.player.stage, state.board_seed)
+	_view = StageView.new()
 	add_child(_view)
-	_view.build(_board, rng)
-	if look == HD2DRenderer.Look.HD_2D:
-		_hd2d = HD2DRenderer.new()
-		add_child(_hd2d)
-		_hd2d.attach(_view, "evening")
+	_view.build(_board)
 	_piece = _view.make_piece()
 	_dress_piece()
 	_piece.place(state.player.tile)
@@ -98,10 +89,9 @@ func _build_stage() -> void:
 		_events.refresh_town_guards()
 
 
-## ตัวหมากใส่ชุดตามอาชีพ (ตัวหมาก 2D ยังมีภาพเดียว)
+## ตัวหมากใส่ชุดตามอาชีพ
 func _dress_piece() -> void:
-	if _piece is Witch:
-		_piece.set_job(state.player.job)
+	_piece.set_job(state.player.job)
 
 
 ## ย้ายไปจุดเริ่มของอีกด่าน (จอมืดลง ขึ้นชื่อด่าน แล้วสว่างขึ้น) — ไม่กินวัน
@@ -166,6 +156,16 @@ static func _after(list: Array, current: String) -> String:
 	return list[(list.find(current) + 1) % list.size()]
 
 
+## เกมใหม่: ร้านค้าและบอสย้ายที่
+func _shuffle_board() -> void:
+	state.board_seed = _new_board_seed()
+	await _rebuild_behind_curtain()
+
+
+static func _new_board_seed() -> int:
+	return randi_range(1, 0x7fffffff)
+
+
 ## มีเซฟอยู่: ถาม Continue / New Game (New Game ลบเซฟเดิมตอนจบวันแรกเอง เพราะเซฟทับ)
 func _offer_continue(ui: MainUI) -> void:
 	if not SaveGame.has_save():
@@ -174,11 +174,14 @@ func _offer_continue(ui: MainUI) -> void:
 	var pick := await ui.dialogs.choose("Welcome back, Commander.", ["Continue (Day %d)" % SaveGame.saved_day(), "New Game"])
 	if pick == 0:
 		if SaveGame.load_into(state):
-			if state.player.stage != _board.stage:
+			if state.player.stage != _board.stage or state.board_seed != _board.layout_seed:
 				await _rebuild_behind_curtain()
 			_piece.place(state.player.tile)
 			_events.refresh_town_guards()
 		else:
 			await ui.dialogs.message("The save file couldn't be read. Starting a new game.")
+			await _shuffle_board()
+	else:
+		await _shuffle_board()
 	ui.set_controls_enabled(true)
 	state.notify()
