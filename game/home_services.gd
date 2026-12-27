@@ -27,6 +27,9 @@ const TALK := {
 	"Infiltrator": ["Twin Shiv lifts credits off the target when both checks pass. Easy money.",
 		"Keep a Smoke Bomb in the bag. It always gets you out.",
 		"House rules: two dice each, high total takes the pot, a tie pays back."],
+	"Onyx": ["Overload Shot stuns when all three checks pass. They lose a turn. You don't.",
+		"Rifles and pistols check SPD, not ATK. Travel light and more of your shots land.",
+		"In a ship fight, break the engines first. They can't evade, and you can always leave."],
 }
 
 var _state: GameState
