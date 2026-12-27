@@ -45,6 +45,7 @@ game/
   progression/             อาชีพ, job level, เปลี่ยนอาชีพ (prog)
   ai/                      CPU บนกระดาน (ai)
   space/                   แผนที่อวกาศ: ข้อมูล+ตัวเลขสมดุล (space_data), ยานของผู้เล่น (ship_state, เซฟใน GameState.ship), หน้าควบคุม (space_visit), อู่ (shipyard_window), สำรวจซากยาน (wreck_visit), โหมดทอยเต๋า: ผังช่อง (space_lanes) + ทอย/เดิน (lane_trip) + เหตุการณ์ (lane_events)
+                           ดาวที่ลงเดินได้: planet_data (พื้นที่ เคส ตัวเลข), planet_map (ผัง+หาทาง pure), planet_cases (กติกาเคส pure), planet_visit (หน้าเล่น)
   room_visit.gd            หน้าควบคุมของห้องที่เดินเองได้ ใช้ร่วมกันโดย mothership_visit และ space/wreck_visit (events)
   *.gd                     ไฟล์เดิม (เจ้าของตาม WORKFLOW ข้อ 2)
 board/                     ผังกระดาน + การเดิน (board)
@@ -52,6 +53,7 @@ combat/                    การต่อสู้ (combat)
 ui/                        หน้าจอ (ui)
 view2d/                    ฉากและสไปรต์ 2D ต้นทางของทุกโหมด (art)
 world/                     ภาพกระดานหลัก (stage_view, desert_*, ship_*), ห้องที่เดินเองได้ (walk_room → โถงยานแม่ mothership_hall + lander_kit, ซากยาน wreck_hall), ฉากบินออก (flight_kit), แผนที่อวกาศ (space/star_map, space/space_kit, space/lane_view), ดาดฟ้ารุ่นก่อนสำหรับแล็บ (scenery), แสงและ shader กลาง (scene_lighting) + ตัวแสดงผล 2D-HD (hd2d_renderer) (art)
+  planet/                  ฉากบนดาว: planet_look (สี/ภาพ), planet_kit (พื้น ของตกแต่ง น้ำ แสง), planet_ground (แผนที่ที่เดินได้) · ฉากต่อสู้ใช้ combat/scene/battle_planet
 scenes/ scripts/ shaders/ ฉากในยานที่เดินได้: Mothership / ยานร้าง (art) — ดู SHIP_INTERIOR.md
 art/                       เท็กซ์เจอร์ placeholder + วัสดุของยาน (art)
 characters/ monsters/ textures/ assets/   ไฟล์ภาพ (art)
