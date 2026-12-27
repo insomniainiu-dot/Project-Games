@@ -24,6 +24,7 @@
 | 7 | [docs/GLOSSARY.md](docs/GLOSSARY.md) | ตั้งชื่ออะไรก็ตาม — ชื่อที่ผู้เล่นเห็น vs คีย์ในโค้ด |
 | – | [docs/SHIP_INTERIOR.md](docs/SHIP_INTERIOR.md) | งานกระดานหลัก/ฉากยาน — ผัง 90 ช่อง, ฉาก Mothership, ค่าที่ปรับได้, เซฟ v3 |
 | 8 | [docs/DECISIONS.md](docs/DECISIONS.md) | ก่อนเสนอเปลี่ยนแนวทางใหญ่ — สิ่งที่ตัดสินใจไปแล้ว + เรื่องที่ยังเปิดอยู่ |
+| – | [docs/CHARACTER_START.md](docs/CHARACTER_START.md) | **ก่อนออกแบบหรือวาดตัวละครทุกครั้ง** — พาอ่าน ART_DIRECTION และ CHARACTER_PROPORTIONS ตามลำดับ แล้วเลือกสกิล |
 | – | `docs/class_passive_design.md`, `docs/faction_event_design.md` | สเปกละเอียดของระบบอาชีพ/Passive และฝ่าย/อีเวนต์ |
 | – | `combat/README.md` | กติกาการต่อสู้ปัจจุบัน |
 | – | `.claude/skills/hd2d-cutout-character/SKILL.md` | งานตัวละคร cutout / ฉาก HD-2D |
