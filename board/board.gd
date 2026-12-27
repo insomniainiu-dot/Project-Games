@@ -1,6 +1,6 @@
 class_name Board
 extends Node
-## กระดาน: ผังช่อง + ชนิดช่อง (ไม่มีภาพ: ฉาก 3D อยู่ที่ StageView, 2D อยู่ที่ View2DBoard)
+## กระดาน: ผังช่อง + ชนิดช่อง (ไม่มีภาพ: ฉากอยู่ที่ StageView)
 ##   var board := Board.new(); add_child(board); board.build("ship")
 ##   board.neighbors(cell)       # ทิศที่เดินไปได้จากช่องนี้
 ##   Board.tile_pos(cell)        # ตำแหน่งเท้าตัวละครบนช่องในโลก 3D (static)
@@ -28,7 +28,9 @@ const SPINE_Y := 5 # แกนกลางแนวนอน
 const CROSS_X: Array[int] = [6, 12] # ทางเดินแนวตั้งสองเส้น
 
 var stage := GameData.START_STAGE
-var tile_types: Dictionary = {}  # Vector2i -> "battle"/"gold"/...
+var layout_seed := 0
+var tile_types: Dictionary = {}  # Vector2i -> "shop"/"town"/"mystery"/...
+var towns: Dictionary = {}  # Vector2i (ช่องที่บอส/เมืองอยู่) -> รหัสเมือง (key ใน GameData.TOWNS)
 
 
 ## แผนผังกระดาน 90 ช่อง = ทางเดินบนดาดฟ้ายาน (พิกัดกริด x = ขวา, y = ลงมาทางกล้อง)
@@ -116,24 +118,26 @@ static func _ship_layout() -> Array[Vector2i]:
 	return cells
 
 
-## กำหนดชนิดของทุกช่อง
-func build(of_stage := GameData.START_STAGE) -> void:
+## กำหนดชนิดของทุกช่อง (board_seed: ตำแหน่งร้าน/บอสของเกมนี้ ดู BoardPlaces, 0 = ตำแหน่งตั้งต้น)
+func build(of_stage := GameData.START_STAGE, board_seed := 0) -> void:
 	stage = of_stage
-	var special: Dictionary = GameData.STAGES[stage].special
-	var k := 0
+	layout_seed = board_seed
+	var places := BoardPlaces.pick(stage, board_seed)
+	var special: Dictionary = places.special
+	towns = places.towns
 	for cell in layout(stage):
-		# ชนิดช่อง: ช่องพิเศษตาม GameData ที่เหลือวนตามรูปแบบ
-		var type: String
-		if special.has(cell):
-			type = special[cell]
-		else:
-			type = GameData.TILE_PATTERN[k % GameData.TILE_PATTERN.size()]
-			k += 1
-		tile_types[cell] = type
+		# ร้าน บอส และจุดเริ่มเห็นล่วงหน้า ที่เหลือซ่อนไว้ ผลสุ่มตอนหยุด (TileEvents.land)
+		tile_types[cell] = special.get(cell, "mystery")
 
 
 func type_of(cell: Vector2i) -> String:
 	return tile_types.get(cell, "empty")
+
+
+## ช่องที่เมืองรหัสนี้อยู่ในเกมนี้ (NO_TILE = เมืองของด่านอื่น)
+func town_cell(id: Vector2i) -> Vector2i:
+	var cell: Variant = towns.find_key(id)
+	return NO_TILE if cell == null else cell
 
 
 ## ทิศที่เดินไปได้จากช่องนี้ (เฉพาะทิศที่มีช่องอยู่)
