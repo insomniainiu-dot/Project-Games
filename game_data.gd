@@ -45,6 +45,13 @@ const JOBS := {
 		"suggested": ["shadow_l", "light_step", "shadow_r", "pickpocket", "shadow_out", "second_chance", "shadow_in", "hub"],
 		"gold_mult": 1.25,
 	},
+	"Onyx": {
+		"desc": "Fast gunslinger. Stuns with charged shots.",
+		"base": {"hp": 28, "atk": 7, "def": 5, "mag": 3, "spd": 8, "lck": 5},
+		"grow": {"hp": 5, "atk": 2, "def": 1, "mag": 0, "spd": 2, "lck": 1},
+		"start_weapon": "Ion Pistol",
+		"suggested": ["arsenal_l", "target_lock", "arsenal_r", "field_kit", "arsenal_out", "unstable_core", "arsenal_in", "hub"],
+	},
 }
 const START_JOB := "Psion"
 const FREE_RESET_LEVEL := 5 # รีเซ็ต Passive Tree ฟรีถึงเลเวลนี้
@@ -79,6 +86,7 @@ const ITEMS := {
 	"Utility Rod": {"type": "weapon", "weapon_type": "rod", "price": 0, "atk": 1, "mag": 2, "desc": "A multitool that doubles as a tech focus."},
 	"Focus Rod": {"type": "weapon", "weapon_type": "rod", "price": 0, "mag": 3, "desc": "A simple psionic amplifier."},
 	"Combat Knife": {"type": "weapon", "weapon_type": "melee", "price": 0, "atk": 2, "spd": 1, "desc": "Small, quiet, always within reach."},
+	"Ion Pistol": {"type": "weapon", "weapon_type": "bow", "price": 0, "atk": 1, "spd": 2, "desc": "A compact sidearm with a glowing cell."},
 	"Ion Rod": {"type": "weapon", "weapon_type": "rod", "price": 90, "atk": 2, "mag": 6, "desc": "Hums with charged particles."},
 	"Plasma Blade": {"type": "weapon", "weapon_type": "melee", "price": 110, "atk": 6, "desc": "A sturdy blade with a heated edge."},
 	"Pulse Rifle": {"type": "weapon", "weapon_type": "bow", "price": 150, "atk": 6, "spd": 3, "desc": "Light and quick."},
