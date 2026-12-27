@@ -6,12 +6,12 @@ extends Node
 var _state: GameState
 var _walker: BoardWalker
 var _events: TileEvents
-var _piece: Witch
+var _piece: Node
 var _ui: MainUI
 var _busy := false
 
 
-func setup(state: GameState, walker: BoardWalker, events: TileEvents, piece: Witch, ui: MainUI) -> void:
+func setup(state: GameState, walker: BoardWalker, events: TileEvents, piece: Node, ui: MainUI) -> void:
 	_state = state
 	_walker = walker
 	_events = events
@@ -21,6 +21,11 @@ func setup(state: GameState, walker: BoardWalker, events: TileEvents, piece: Wit
 	_ui.bag_requested.connect(_open_bag)
 	_ui.equip_requested.connect(_open_equip)
 	_ui.passive_requested.connect(_open_passive)
+
+
+## ย้ายด่าน: ตัวหมากถูกสร้างใหม่พร้อมภาพของด่าน
+func set_piece(piece: Node) -> void:
+	_piece = piece
 
 
 func play_turn() -> void:

@@ -1,37 +1,33 @@
 class_name TileEvents
-extends Node3D
+extends Node
 ## เหตุการณ์เมื่อหยุดบนช่อง: ปราสาท / เมือง / ร้าน / ต่อสู้ / ไอเทม / เงิน / กับดัก
-## รวมถึงการต่อสู้ แพ้แล้วกลับปราสาท และมอนสเตอร์ผู้คุมเมืองที่ยืนบนกระดาน
+## รวมถึงการต่อสู้ และแพ้แล้วกลับปราสาท (ไม่รู้จักภาพ: view ฟัง town_freed แล้วเอาผู้คุมเมืองออกเอง)
 ##   await events.land(player)
+
+signal town_freed(cell: Vector2i)
 
 var _state: GameState
 var _board: Board
-var _piece: Witch
+var _piece: Node
 var _dialogs: Dialogs
 var _shops: Shops
 var _home: HomeServices
 var passive_window: PassiveWindow # main.gd ใส่ให้ (เปิดจากลูกกลมในโถงยานแม่)
-var _town_guards: Dictionary = {} # Vector2i -> MonsterSprite3D (มอนสเตอร์ที่ยึดเมือง)
 
 
-func setup(state: GameState, board: Board, piece: Witch, dialogs: Dialogs, shops: Shops) -> void:
+func setup(state: GameState, board: Board, piece: Node, dialogs: Dialogs, shops: Shops) -> void:
 	_state = state
 	_board = board
 	_piece = piece
 	_dialogs = dialogs
 	_shops = shops
 	_home = HomeServices.new(state, dialogs)
-	_build_town_guards()
 
 
-## ย้ายด่าน: ใช้กระดานใหม่ และเปลี่ยนชุดผู้คุมเมือง
-func set_board(board: Board) -> void:
+## ย้ายด่าน: ใช้กระดานใหม่ (ภาพของด่านสร้างใหม่ใน main.gd)
+func set_board(board: Board, piece: Node) -> void:
 	_board = board
-	for cell in _town_guards:
-		_town_guards[cell].queue_free()
-	_town_guards.clear()
-	_build_town_guards()
-	refresh_town_guards()
+	_piece = piece
 
 
 # ================================================================ หยุดบนช่อง
@@ -172,10 +168,11 @@ func tick_day(player: PlayerStats) -> void:
 func _play_back(path: Array) -> void:
 	if path.is_empty():
 		return
-	var points: Array[Vector3] = []
-	for c in path:
-		points.append(Board.tile_pos(c))
-	await _piece.move_along(points)
+	_piece.play("walk")
+	for c: Vector2i in path:
+		await _piece.move_to(c, BoardWalker.STEP_TIME)
+	_piece.play("idle")
+	_piece.set_facing(Board.DOWN)
 
 
 # ================================================================ ต่อสู้
@@ -308,8 +305,8 @@ func _defeated(player: PlayerStats) -> void:
 	player.gold -= lost
 	player.hp = maxi(1, int(player.max_hp() / 2.0))
 	player.go_to_start()
-	_piece.position = Board.tile_pos(player.tile)
-	_piece.facing = Witch.Dir.DOWN
+	_piece.place(player.tile)
+	_piece.set_facing(Board.DOWN)
 	await _dialogs.message("You wake up at %s... (lost %d Gold)" % [GameData.STAGES[player.stage].home, lost])
 
 
@@ -338,9 +335,7 @@ func _visit_town(player: PlayerStats, cell: Vector2i) -> void:
 	var result := await fight(player, town.guard)
 	if result == "win":
 		player.towns.append(cell)
-		if _town_guards.has(cell):
-			_town_guards[cell].queue_free()
-			_town_guards.erase(cell)
+		town_freed.emit(cell)
 		_state.notify()
 		await _dialogs.message("%s is free! It will pay you %d Gold every day." % [town.name, town.tax])
 		if player.towns.size() == GameData.TOWNS.size():
@@ -389,16 +384,4 @@ func _visit_free_town(player: PlayerStats, town: Dictionary) -> void:
 ## เอาผู้คุมของเมืองที่ปลดปล่อยแล้วออก (หลังโหลดเซฟ)
 func refresh_town_guards() -> void:
 	for cell in _state.player.towns:
-		if _town_guards.has(cell):
-			_town_guards[cell].queue_free()
-			_town_guards.erase(cell)
-
-
-## มอนสเตอร์ผู้คุมยืนเฝ้าเมือง
-func _build_town_guards() -> void:
-	for cell in GameData.stage_towns(_board.stage):
-		var m: Dictionary = GameData.MONSTERS[GameData.TOWNS[cell].guard]
-		var s := MonsterSprite3D.make(m)
-		s.position = Board.tile_pos(cell) + Vector3(0, 0, -0.15)
-		add_child(s)
-		_town_guards[cell] = s
+		town_freed.emit(cell)

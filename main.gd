@@ -1,8 +1,9 @@
-extends Node3D
-## ฉากหลักของเกมกระดานแบบ HD-2D: ประกอบระบบต่าง ๆ เข้าด้วยกันเท่านั้น
+extends Node
+## ฉากหลักของเกมกระดาน: ประกอบระบบต่าง ๆ เข้าด้วยกันเท่านั้น
 ## ตัวระบบอยู่ในไฟล์ของแต่ละส่วน:
-##   world/  desert_world.gd (ด่าน 1 ทะเลทราย), ship_world.gd (ด่าน 2 ในยาน), board_camera.gd (กล้องร่วม),
-##           desert_kit.gd / ship_kit.gd (ชิ้นส่วนฉาก), mesh_factory.gd
+##   world/  stage_view.gd (ภาพของกระดาน — ที่ใช้อยู่): desert_world.gd (ด่าน 1 ทะเลทราย), ship_world.gd (ด่าน 2 ในยาน), board_camera.gd,
+##           desert_kit.gd / ship_kit.gd (ชิ้นส่วนฉาก) · hd2d_renderer.gd (แสดงฉาก view2d เป็น 2D-HD)
+##   view2d/ view2d_board.gd (ผังภาพ 2D ของกระดาน เปิดดูแยกได้ ยังเป็นภาพแฟนตาซี)
 ##   board/  board.gd (ผังกระดานของแต่ละด่าน), board_walker.gd (เดิน + เลือกทาง)
 ##   game/   game_state.gd, turn_manager.gd (ลำดับเทิร์น), tile_events.gd (เหตุการณ์บนช่อง), shops.gd
 ##   ui/     main_ui.gd (ปุ่ม/ลูกเต๋า/HUD/กล่องข้อความ)
@@ -10,24 +11,24 @@ extends Node3D
 
 const FADE := 0.45
 
+## DIORAMA_3D = ทะเลทราย / ในยาน จาก StageView (ค่าปกติ), HD_2D / FLAT_2D = ภาพจาก view2d/ ธีมแฟนตาซีเดิม
+@export var look := HD2DRenderer.Look.DIORAMA_3D
+
 var state := GameState.new()
 var _ui: MainUI
 var _events: TileEvents
 var _walker: BoardWalker
 var _turns: TurnManager
-var _witch: Witch
 var _board: Board
-var _world: Node3D # DesertWorld หรือ ShipWorld
+var _view: Node  # ภาพของกระดาน: StageView หรือ View2DBoard (ฟังก์ชันชุดเดียวกัน)
+var _hd2d: HD2DRenderer # มีเฉพาะ look = HD_2D
+var _piece: Node # ตัวหมากของผู้เล่น สร้างโดย _view (ARCHITECTURE 4.3)
 var _curtain: ColorRect
 var _curtain_text: Label
 
 
 func _ready() -> void:
 	randomize()
-
-	_witch = Witch.new()
-	add_child(_witch)
-	_witch.set_job(state.player.job)
 	_build_stage()
 
 	# ---- UI
@@ -38,7 +39,7 @@ func _ready() -> void:
 	state.changed.connect(func():
 		var p := state.player
 		ui.hud.refresh(p, state.day)
-		_witch.set_job(p.job)
+		_dress_piece()
 		ui.set_passive_points(p.unspent_points())
 		var home := p.tile == Board.start_tile(p.stage)
 		ui.set_travel(GameData.STAGES[GameData.next_stage(p.stage)].title if home else ""))
@@ -49,15 +50,17 @@ func _ready() -> void:
 	shops.setup(state, ui.dialogs, ui.equip_window)
 	_events = TileEvents.new()
 	add_child(_events)
-	_events.setup(state, _board, _witch, ui.dialogs, shops)
+	_events.setup(state, _board, _piece, ui.dialogs, shops)
 	_events.passive_window = ui.passive_window
+	_events.town_freed.connect(func(cell: Vector2i): _view.remove_guard(cell))
 	_walker = BoardWalker.new()
 	add_child(_walker)
 	_walker.setup(_board, ui)
-	_walker.choosing.connect(func(on: bool): _world.set_choosing(on))
+	_walker.choice_started.connect(func(cells: Array[Vector2i]): _view.show_choices(cells))
+	_walker.choice_ended.connect(func(): _view.hide_choices())
 	_turns = TurnManager.new()
 	add_child(_turns)
-	_turns.setup(state, _walker, _events, _witch, ui)
+	_turns.setup(state, _walker, _events, _piece, ui)
 	ui.travel_requested.connect(func(): _turns.run_outside_turn(travel.bind(GameData.next_stage(state.player.stage))))
 
 	_ui = ui
@@ -66,29 +69,39 @@ func _ready() -> void:
 
 
 # ================================================================ ด่าน
-## สร้างกระดานและฉากของด่านที่ผู้เล่นอยู่ (ทิ้งของเดิม)
+## สร้างกระดานและภาพของด่านที่ผู้เล่นอยู่ (ทิ้งของเดิม)
 func _build_stage() -> void:
-	for old: Node3D in [_world, _board]:
+	for old: Node in [_hd2d, _view, _board]:
 		if old != null:
 			remove_child(old)
 			old.queue_free()
-	var stage := state.player.stage
+	_hd2d = null
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 42 # ให้ของตกแต่งอยู่ที่เดิมทุกครั้ง
 	_board = Board.new()
 	add_child(_board)
-	if stage == "ship":
-		_board.build(ShipWorld.FLIGHT_MOODS[ShipWorld.mood_name].sand_light, stage)
-		_world = ShipWorld.new()
-	else:
-		_board.build(DesertKit.MOODS[DesertWorld.mood_name].sand_light, stage)
-		_world = DesertWorld.new()
-	add_child(_world)
-	_world.build(_board)
-	_witch.position = Board.tile_pos(state.player.tile)
-	_witch.end_walk()
-	_world.follow(_witch)
-	if _events != null:
-		_events.set_board(_board)
+	_board.build(state.player.stage)
+	_view = StageView.new() if look == HD2DRenderer.Look.DIORAMA_3D else View2DBoard.new()
+	add_child(_view)
+	_view.build(_board, rng)
+	if look == HD2DRenderer.Look.HD_2D:
+		_hd2d = HD2DRenderer.new()
+		add_child(_hd2d)
+		_hd2d.attach(_view, "evening")
+	_piece = _view.make_piece()
+	_dress_piece()
+	_piece.place(state.player.tile)
+	if _events != null: # ย้ายด่าน: ระบบเกมหันมาใช้กระดานและตัวหมากชุดใหม่
+		_events.set_board(_board, _piece)
 		_walker.set_board(_board)
+		_turns.set_piece(_piece)
+		_events.refresh_town_guards()
+
+
+## ตัวหมากใส่ชุดตามอาชีพ (ตัวหมาก 2D ยังมีภาพเดียว)
+func _dress_piece() -> void:
+	if _piece is Witch:
+		_piece.set_job(state.player.job)
 
 
 ## ย้ายไปจุดเริ่มของอีกด่าน (จอมืดลง ขึ้นชื่อด่าน แล้วสว่างขึ้น) — ไม่กินวัน
@@ -163,7 +176,7 @@ func _offer_continue(ui: MainUI) -> void:
 		if SaveGame.load_into(state):
 			if state.player.stage != _board.stage:
 				await _rebuild_behind_curtain()
-			_witch.position = Board.tile_pos(state.player.tile)
+			_piece.place(state.player.tile)
 			_events.refresh_town_guards()
 		else:
 			await ui.dialogs.message("The save file couldn't be read. Starting a new game.")

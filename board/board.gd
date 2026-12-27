@@ -1,10 +1,10 @@
 class_name Board
-extends Node3D
-## กระดาน: ผังช่อง + ชนิดช่อง + การแปลงพิกัดกริด <-> โลก 3D
-##   var board := Board.new(); add_child(board); board.build()
+extends Node
+## กระดาน: ผังช่อง + ชนิดช่อง (ไม่มีภาพ: ฉาก 3D อยู่ที่ StageView, 2D อยู่ที่ View2DBoard)
+##   var board := Board.new(); add_child(board); board.build("ship")
 ##   board.neighbors(cell)       # ทิศที่เดินไปได้จากช่องนี้
-##   Board.tile_pos(cell)        # ตำแหน่งเท้าตัวละครบนช่อง (static)
-## มี 2 ด่าน ("desert" / "ship" ดู GameData.STAGES) แต่ละด่านมีผังของตัวเอง: board.build(sand, "ship")
+##   Board.tile_pos(cell)        # ตำแหน่งเท้าตัวละครบนช่องในโลก 3D (static)
+## มี 2 ด่าน ("desert" / "ship" ดู GameData.STAGES) แต่ละด่านมีผังของตัวเอง
 
 const STEP := 1.1          # ระยะห่างระหว่างช่อง (หน่วยโลก 3D)
 const TILE_SIZE := 1.0
@@ -27,11 +27,7 @@ const RING_H := 11 # y = 0..10
 const SPINE_Y := 5 # แกนกลางแนวนอน
 const CROSS_X: Array[int] = [6, 12] # ทางเดินแนวตั้งสองเส้น
 
-# ลำดับหน้าช่องใน art/desert/tiles.png
-const TILE_ART: Array[String] = ["castle", "town", "shop", "smithy", "battle", "item", "gold", "trap", "event", "derelict", "empty"]
-
 var stage := GameData.START_STAGE
-var tiles: Dictionary = {}       # Vector2i -> MeshInstance3D
 var tile_types: Dictionary = {}  # Vector2i -> "battle"/"gold"/...
 
 
@@ -120,25 +116,10 @@ static func _ship_layout() -> Array[Vector2i]:
 	return cells
 
 
-## สร้างช่องทั้งหมด = แผ่นหินแกะสลัก มีสัญลักษณ์และสีเคลือบบอกชนิดช่อง
-## (หน้าช่องวาดด้วย scripts/tools/gen_board_tiles.gd ใช้วัสดุก้อนเดียวร่วมกันทุกช่อง)
-func build(sand := Color(0.85, 0.65, 0.42), of_stage := GameData.START_STAGE) -> void:
+## กำหนดชนิดของทุกช่อง
+func build(of_stage := GameData.START_STAGE) -> void:
 	stage = of_stage
-	var in_ship := stage == "ship"
 	var special: Dictionary = GameData.STAGES[stage].special
-	var m := ShaderMaterial.new()
-	m.shader = Shader.new()
-	m.shader.code = TILE_SHADER
-	var art := "res://art/ship/" if in_ship else "res://art/desert/"
-	m.set_shader_parameter("tiles", load(art + "tiles.png"))
-	m.set_shader_parameter("tiles_n", load(art + "tiles_n.png"))
-	m.set_shader_parameter("wall", load("res://art/ship/hull.png" if in_ship else "res://art/desert/citadel.png"))
-	if in_ship: # ขอบช่องเป็นแผ่นโลหะ ผิวมันขึ้น ทรายเหลือแค่คราบบาง ๆ
-		m.set_shader_parameter("side", Vector4(64, 130, 64, 16))
-		m.set_shader_parameter("dust", 0.35)
-	m.set_shader_parameter("sand", sand)
-	var mesh := BoxMesh.new()
-	mesh.size = Vector3(TILE_SIZE, TILE_TOP + 0.3, TILE_SIZE) # ฝังลงทราย 0.3
 	var k := 0
 	for cell in layout(stage):
 		# ชนิดช่อง: ช่องพิเศษตาม GameData ที่เหลือวนตามรูปแบบ
@@ -149,19 +130,7 @@ func build(sand := Color(0.85, 0.65, 0.42), of_stage := GameData.START_STAGE) ->
 			type = GameData.TILE_PATTERN[k % GameData.TILE_PATTERN.size()]
 			k += 1
 		tile_types[cell] = type
-		var tile := MeshInstance3D.new()
-		tile.mesh = mesh
-		tile.material_override = m
-		tile.position = tile_pos(cell) - Vector3(0, mesh.size.y * 0.5, 0)
-		add_child(tile)
-		tile.set_instance_shader_parameter("kind", float(TILE_ART.find(type)))
-		tiles[cell] = tile
 
-
-## ให้ช่องพวกนี้เรืองแสงเต้นเป็นจังหวะ (ทางที่เลือกได้) ส่ง [] = ปิดทั้งหมด
-func highlight(cells: Array[Vector2i]) -> void:
-	for cell in tiles:
-		tiles[cell].set_instance_shader_parameter("pulse", 1.0 if cells.has(cell) else 0.0)
 
 func type_of(cell: Vector2i) -> String:
 	return tile_types.get(cell, "empty")
@@ -171,14 +140,14 @@ func type_of(cell: Vector2i) -> String:
 func neighbors(cell: Vector2i) -> Array[Vector2i]:
 	var result: Array[Vector2i] = []
 	for d in DIRS:
-		if tiles.has(cell + d):
+		if tile_types.has(cell + d):
 			result.append(d)
 	return result
 
 
 ## มีช่องกระดานอยู่ใกล้จุด g (พิกัดกริด) ภายในระยะ dist หรือไม่
 func near_tile(g: Vector2, dist: float) -> bool:
-	for cell in tiles:
+	for cell in tile_types:
 		if g.distance_to(Vector2(cell)) < dist:
 			return true
 	return false
@@ -187,7 +156,7 @@ func near_tile(g: Vector2, dist: float) -> bool:
 ## ของที่วางตรงนี้สูงได้กี่เมตรโดยไม่บังช่องเดินที่อยู่ด้านหลัง (กล้องต่ำกว่าเมื่ออยู่แถวบน)
 func max_height(gx: float, gy: float, half_width: float) -> float:
 	var best := 99.0
-	for cell: Vector2i in tiles:
+	for cell: Vector2i in tile_types:
 		if cell.y < gy and absf(cell.x - gx) < half_width / STEP + 0.42:
 			best = minf(best, (gy - cell.y - 0.5) * STEP / (2.5 if cell.y <= 0 else 1.75))
 	return best
@@ -201,57 +170,3 @@ static func tile_pos(cell: Vector2i) -> Vector3:
 static func grid_to_world(g: Vector2) -> Vector3:
 	return Vector3((g.x - GRID_CENTER.x) * STEP, 0, (g.y - GRID_CENTER.y) * STEP)
 
-
-const TILE_SHADER := """
-shader_type spatial;
-uniform sampler2D tiles : source_color, filter_nearest;
-uniform sampler2D tiles_n : filter_nearest;
-uniform sampler2D wall : source_color, filter_nearest;
-uniform vec3 sand : source_color;
-uniform vec4 side = vec4(16.0, 106.0, 54.0, 16.0); // ลายขอบช่องในภาพ wall
-uniform float dust = 0.8;
-instance uniform float kind = 10.0;
-instance uniform float pulse = 0.0;
-varying vec3 lp;
-varying vec3 ln;
-varying vec3 wp;
-varying flat vec2 tile_id;
-float hash(vec2 p) { p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
-float vnoise(vec2 p) {
-	vec2 i = floor(p); vec2 f = fract(p); f = f * f * (3.0 - 2.0 * f);
-	return mix(mix(hash(i), hash(i + vec2(1, 0)), f.x), mix(hash(i + vec2(0, 1)), hash(i + vec2(1, 1)), f.x), f.y);
-}
-""" + DesertKit.BRUSH + """
-void vertex() { lp = VERTEX; ln = NORMAL; wp = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz; tile_id = floor(MODEL_MATRIX[3].xz * 3.0); }
-void fragment() {
-	vec3 a = abs(ln);
-	vec2 g = floor(wp.xz * 48.0) / 48.0;
-	ROUGHNESS = 1.0;
-	SPECULAR = 0.0;
-	if (a.y > 0.6) {
-		ivec2 p = ivec2(clamp(floor((lp.xz + 0.5) * 48.0), vec2(0.0), vec2(47.0))) + ivec2(int(kind + 0.5) * 48, 0);
-		vec3 c = texelFetch(tiles, p, 0).rgb;
-		cel = vec2(p);
-		LIGHT_VERTEX = (VIEW_MATRIX * MODEL_MATRIX * vec4((floor(lp.x * 48.0) + 0.5) / 48.0, lp.y, (floor(lp.z * 48.0) + 0.5) / 48.0, 1.0)).xyz;
-		vec3 n = texelFetch(tiles_n, p, 0).rgb;
-		float glow = n.b;
-		float tone = 0.86 + 0.26 * hash(tile_id + 3.0); // แต่ละแผ่นเก่าไม่เท่ากัน
-		c *= mix(tone, 1.0, step(0.05, glow));
-		// ทรายปลิวมาเกาะตามขอบ
-		float edge = max(abs(lp.x), abs(lp.z)) * 2.0;
-		float drift = smoothstep(0.5, 0.72, vnoise(g * 3.1) * 0.62 + edge * 0.36) * step(glow, 0.05);
-		c = mix(c, sand * (0.88 + 0.12 * hash(g)), drift * dust);
-		vec2 s = (n.rg * 2.0 - 1.0) * (1.0 - drift * 0.7) * 0.3;
-		NORMAL = normalize((VIEW_MATRIX * vec4(s.x, 1.0, s.y, 0.0)).xyz);
-		ALBEDO = c;
-		float beat = 0.5 + 0.5 * sin(TIME * 5.0);
-		EMISSION = c * glow * (0.55 + pulse * (0.8 + 2.2 * beat)) + vec3(1.0, 0.75, 0.3) * pulse * step(0.86, edge) * (0.5 + 1.2 * beat);
-	} else {
-		vec2 m = vec2((a.x > a.z ? lp.z : lp.x) + 0.5, 0.25 - lp.y);
-		vec2 q = floor(m * 48.0);
-		cel = q;
-		vec3 c = texelFetch(wall, ivec2(side.xy + mod(q, side.zw)), 0).rgb;
-		ALBEDO = mix(c * 1.15, sand * dust, smoothstep(0.12, 0.0, wp.y + (vnoise(g * 6.0) - 0.5) * 0.1));
-	}
-}
-"""

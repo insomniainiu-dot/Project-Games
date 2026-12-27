@@ -30,15 +30,20 @@ var _grate: Material
 func build(board: Board, rng: RandomNumberGenerator) -> void:
 	_board = board
 	_rng = rng
+	load_materials()
+	_build_hull()
+	_build_castle()
+	_build_props()
+	_build_motes()
+
+
+## วัสดุที่ helper ใช้ร่วมกัน (แล็บใน tools/ เรียกเองได้โดยไม่ต้อง build ทั้งยาน)
+func load_materials() -> void:
 	_hull = load("res://art/materials/mat_wall.tres")
 	_trim = load("res://art/materials/mat_trim.tres")
 	_hazard = load("res://art/materials/mat_hazard.tres")
 	_pipe = load("res://art/materials/mat_pipe.tres")
 	_grate = MeshFactory.ship_mat("floor_grate", Color(0.7, 0.75, 0.78), 0.55)
-	_build_hull()
-	_build_castle()
-	_build_props()
-	_build_motes()
 
 
 func _process(delta: float) -> void:

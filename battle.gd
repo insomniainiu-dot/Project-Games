@@ -1,5 +1,6 @@
 class_name Battle
 extends CanvasLayer
+## ของเก่า ไม่มีที่ไหนเรียกแล้ว: ทั้งเกมใช้ check combat (DECISIONS D-10)
 ## ระบบต่อสู้แบบผลัดกันบุก-รับ
 ## ฝ่ายบุกเลือก: Attack / Strike / Magic (หรือใช้ไอเทม / หนี)
 ## ฝ่ายรับเลือก: Guard / Counter / Ward

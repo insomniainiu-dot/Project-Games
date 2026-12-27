@@ -62,29 +62,26 @@ func _grab_lighting_nodes() -> void:
 
 
 # ================================================================ ฉาก
-## ลานหินกลางเมือง: ใช้ helper เดิมของ Scenery (บ้าน, ตะเกียง, ต้นไม้, บ่อน้ำ, ละอองแสง)
+## ห้องในยาน: ใช้ helper ของ Scenery (เตาปฏิกรณ์, คอนโซล, ถัง, ลัง, ไฟพื้น, ฝุ่นลอย)
 func _build_set() -> void:
 	var set_pieces := Scenery.new()
 	set_pieces._rng = RandomNumberGenerator.new()
 	set_pieces._rng.seed = 7
 	add_child(set_pieces)
 
-	var cobble := MeshFactory.mat("stone", Color(0.55, 0.52, 0.5))
-	cobble.uv1_scale = Vector3(2.5, 2.5, 2.5) # ก้อนหินเล็กลง ดูเป็นถนนหิน ไม่ใช่อิฐก้อนโต
-	set_pieces.add_child(MeshFactory.box(Vector3(12, 0.06, 6.5), Vector3(0, 0.0, 0.6), cobble))
-	set_pieces._house(Vector3(-3.2, 0, -3.3), 2.4, "WEAPONS & ARMOR")
-	set_pieces._house(Vector3(0.0, 0, -3.5), 2.2)
-	set_pieces._house(Vector3(3.2, 0, -3.3), 2.4)
+	set_pieces.load_materials()
+
+	var deck := MeshFactory.ship_mat("floor_grate", Color(0.7, 0.75, 0.78), 0.55)
+	set_pieces.add_child(MeshFactory.box(Vector3(12, 0.06, 6.5), Vector3(0, 0.0, 0.6), deck))
+	set_pieces._reactor(Vector3(-3.6, 0, -3.3))
+	set_pieces._console_bank(Vector3(0.0, 0, -3.3))
+	set_pieces._tanks(Vector3(3.6, 0, -3.3))
+	set_pieces._holo_table(Vector3(4.0, 0, 1.6))
 	for p in [Vector3(-1.6, 0, -1.9), Vector3(1.6, 0, -1.9), Vector3(-5.6, 0, 2.4), Vector3(5.6, 0, 2.4)]:
-		set_pieces._lantern(p)
-	set_pieces._tree(Vector3(-6.2, 0, -0.8))
-	set_pieces._tree(Vector3(6.4, 0, -1.2))
-	set_pieces._well(Vector3(4.0, 0, 1.6))
-	for p in [Vector3(-4.6, 0, -1.6), Vector3(-4.1, 0, -1.4), Vector3(1.0, 0, -2.2)]:
-		set_pieces.add_child(MeshFactory.cylinder(0.25, 0.55, p + Vector3(0, 0.275, 0), MeshFactory.mat("wood")))
-	set_pieces.add_child(MeshFactory.box(Vector3(0.6, 0.45, 0.45), Vector3(-1.0, 0.225, -2.1), MeshFactory.mat("wood", Color(0.8, 0.7, 0.6))))
-	for p in [Vector3(-6.5, 0, 3.6), Vector3(-3.5, 0, 4.4), Vector3(2.5, 0, 4.5), Vector3(6.8, 0, 0.8), Vector3(-7.0, 0, 1.0)]:
-		set_pieces._bush(p)
+		set_pieces._bollard(p)
+	set_pieces._crate_stack(Vector3(-6.4, 0, -0.8), 1.2)
+	for p in [Vector3(-4.6, 0, -1.6), Vector3(-6.5, 0, 3.6), Vector3(-3.5, 0, 4.4), Vector3(2.5, 0, 4.5), Vector3(6.8, 0, 0.8)]:
+		set_pieces._clutter(p)
 	set_pieces._build_motes()
 
 

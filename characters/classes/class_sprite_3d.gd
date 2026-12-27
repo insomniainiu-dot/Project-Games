@@ -41,6 +41,11 @@ static func make(job: String, rim := Color(1.0, 0.8, 0.55), soft := false) -> Cl
 	return s
 
 
+## ย้อมสีทั้งตัว (แยกผู้เล่นหลายคน)
+func set_tint(color: Color) -> void:
+	_mat.set_shader_parameter("tint", Vector3(color.r, color.g, color.b))
+
+
 func set_state(dir: String, moving: bool) -> void:
 	facing = dir
 	if anim != "strike":
@@ -92,6 +97,7 @@ uniform float rim = 0.5; // (เลิกใช้แล้ว แสงขอ�
 uniform vec2 cell = vec2(0.0);
 uniform vec2 grid = vec2(14.0, 4.0);   // คอลัมน์ x แถวของชีต
 uniform vec2 frame_px = vec2(55.0);     // ขนาดเฟรม (พิกเซล)
+uniform vec3 tint = vec3(1.0);
 """ + SpriteLight.CODE + """
 void vertex() {
 	// หันหากล้องเฉพาะแกน Y (ยืนตรงเสมอ)
@@ -112,7 +118,7 @@ void fragment() {
 	cel = floor(UV * frame_px);
 	vec4 face = figure(vec4(pick(UV - vec2(p.x * 2.0, 0.0)).a, pick(UV + vec2(p.x * 2.0, 0.0)).a, pick(UV - vec2(0.0, p.y * 2.0)).a, pick(UV + vec2(0.0, p.y * 2.0)).a),
 		vec4(pick(UV - vec2(p.x * 5.0, 0.0)).a, pick(UV + vec2(p.x * 5.0, 0.0)).a, pick(UV - vec2(0.0, p.y * 5.0)).a, pick(UV + vec2(0.0, p.y * 5.0)).a), VIEW_MATRIX, INV_VIEW_MATRIX);
-	ALBEDO = min(c.rgb * 1.3, vec3(1.0));
+	ALBEDO = min(c.rgb * tint * 1.3, vec3(1.0));
 	EMISSION = c.rgb * 0.035;
 	NORMAL = face.xyz;
 	brim = face.w;

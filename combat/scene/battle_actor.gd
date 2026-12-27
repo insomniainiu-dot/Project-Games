@@ -47,7 +47,8 @@ var ahead := 1.0   # ทิศที่หันหน้าไป: +1 = ขว�
 var height := 1.3  # ความสูงตัว (เมตร) ใช้วางเอฟเฟกต์และตัวเลข
 var weak := false  # HP เหลือน้อย: ยืนหอบแทนท่าตั้งการ์ด
 var anim := "stance"
-var _id := ""
+var _id := "" # เจ้าของชีตท่าต่อสู้ (คีย์ใน MON)
+var _px := PX  # มอนสเตอร์ตัวใหญ่ (scale > 1) ขยายพิกเซล
 var _anims := {}   # ว่าง = ไม่มีภาพท่าต่อสู้ ใช้การเอนตัวแทน
 var _t := 0.0
 var _frozen := -1  # ค้างเฟรมนี้ไว้ (ท่าเงื้อก่อนลงมือ)
@@ -69,24 +70,40 @@ static func hero(job: String, rim: Color) -> BattleActor:
 static func monster(id: String, rim: Color) -> BattleActor:
 	var m: Dictionary = GameData.MONSTERS[id]
 	var a := BattleActor.new()
-	a._id = id
+	a._id = _sheet_owner(id)
 	a._frames = m.frames
-	var tex: Texture2D = load(m.sprite)
-	a.height = (tex.get_height() * 0.5 - float(m.feet) - 4.0) * PX
-	var sheet := "res://monsters/battle/%s" % (m.sprite as String).get_file()
-	if MON.has(id) and ResourceLoader.exists(sheet):
+	a._px = PX * float(m.scale)
+	var tint: Color = m.tint
+	a._mat.set_shader_parameter("tint", Vector3(tint.r, tint.g, tint.b))
+	if MON.has(a._id):
+		var own: Dictionary = GameData.MONSTERS[a._id] # ความสูงวัดจากภาพบนกระดานของเจ้าของชีต
+		a.height = ((load(own.sprite) as Texture2D).get_height() * 0.5 - float(own.feet) - 4.0) * a._px
 		a._anims = MON_ANIMS
-		a._setup(load(sheet), Vector2(COLS, 8), MON_FEET, rim)
+		a._setup(load("res://monsters/battle/%s" % (own.sprite as String).get_file()), Vector2(COLS, 8), MON_FEET, rim)
 	else:
-		a._setup(tex, Vector2(m.frames, 2), float(m.feet), rim)
+		var tex: Texture2D = load(m.sprite)
+		var feet: float = m.get("feet", 0)
+		a.height = (tex.get_height() * 0.5 - feet - 4.0) * a._px
+		a._setup(tex, Vector2(m.frames, 2), feet, rim)
 	return a
+
+
+## ชีตท่าต่อสู้ของตัวนี้เป็นของใคร: ของตัวเอง หรือของตัวที่ยืมภาพมาย้อมสี (มอนสเตอร์ของแผนที่ 1/2 ยืม goblin.png / skeleton.png)
+static func _sheet_owner(id: String) -> String:
+	if MON.has(id):
+		return id
+	var file := (GameData.MONSTERS[id].sprite as String).get_file()
+	for other: String in MON:
+		if (GameData.MONSTERS[other].sprite as String).get_file() == file and ResourceLoader.exists("res://monsters/battle/" + file):
+			return other
+	return id
 
 
 func _setup(tex: Texture2D, grid: Vector2, feet: float, rim: Color) -> void:
 	var size := Vector2(tex.get_width(), tex.get_height()) / grid
 	var q := QuadMesh.new()
-	q.size = size * PX
-	q.center_offset = Vector3(0, q.size.y * 0.5 - feet * PX, 0)
+	q.size = size * _px
+	q.center_offset = Vector3(0, q.size.y * 0.5 - feet * _px, 0)
 	mesh = q
 	custom_aabb = AABB(Vector3(-2, -0.5, -2), Vector3(4, 4, 4)) # เอนแล้วไม่หลุดการวาด
 	_mat.shader = DesertKit._shader(SHADER)
@@ -252,14 +269,14 @@ func head() -> Vector3:
 ## ยืนห่างเป้าเท่าไรให้อาวุธถึงตัวพอดี
 func gap(to: BattleActor, pose: String) -> float:
 	if not is_hero and not _anims.is_empty():
-		return float(MON[_id].reach[1 if pose == "skill" else 0]) * PX - 0.1
+		return float(MON[_id].reach[1 if pose == "skill" else 0]) * _px - 0.1
 	return 0.62 + (to.height * 0.22 if not to.is_hero else 0.0) + (height * 0.2 if not is_hero else 0.0)
 
 
 ## ปลายอาวุธ (จุดปล่อยกระสุน / ลูกพลัง)  gather = ยังรวมพลังอยู่ในมือ
 func muzzle(gather := false) -> Vector3:
 	if not is_hero and MON.get(_id, {}).has("orb") and not _anims.is_empty():
-		var at: Vector2 = MON[_id].orb[0 if gather else 1] * PX
+		var at: Vector2 = MON[_id].orb[0 if gather else 1] * _px
 		return position + Vector3(ahead * at.x, at.y, 0.3)
 	return position + Vector3(ahead * (0.62 if is_hero else 0.5), 0.66 if is_hero else height * 0.55, 0.3)
 
@@ -274,6 +291,7 @@ uniform vec2 cell = vec2(0.0);
 uniform vec2 grid = vec2(12.0, 12.0);
 uniform vec2 frame_px = vec2(96.0, 80.0);
 uniform vec2 lean = vec2(0.0, 1.0);     // x = เอนไปทางขวา, y = ยืดหดความสูง
+uniform vec3 tint = vec3(1.0);
 uniform vec3 flash_color : source_color = vec3(1.0);
 uniform float flash = 0.0;
 uniform float gone = 0.0;               // 0 = เต็มตัว, 1 = สลายหมด
@@ -304,7 +322,7 @@ void fragment() {
 	cel = cellp;
 	vec4 face = figure(vec4(pick(UV - vec2(p.x * 2.0, 0.0)).a, pick(UV + vec2(p.x * 2.0, 0.0)).a, pick(UV - vec2(0.0, p.y * 2.0)).a, pick(UV + vec2(0.0, p.y * 2.0)).a),
 		vec4(pick(UV - vec2(p.x * 5.0, 0.0)).a, pick(UV + vec2(p.x * 5.0, 0.0)).a, pick(UV - vec2(0.0, p.y * 5.0)).a, pick(UV + vec2(0.0, p.y * 5.0)).a), VIEW_MATRIX, INV_VIEW_MATRIX);
-	ALBEDO = min(c.rgb * 1.3, vec3(1.0)) * (1.0 - flash);
+	ALBEDO = min(c.rgb * tint * 1.3, vec3(1.0)) * (1.0 - flash);
 	EMISSION = c.rgb * 0.035 + flash_color * flash * 1.1;
 	if (gone > 0.0 && left < 0.1) EMISSION += vec3(1.6, 0.7, 0.25);
 	NORMAL = face.xyz;

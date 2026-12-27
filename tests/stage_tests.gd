@@ -121,12 +121,12 @@ func _build() -> void:
 	print("- board")
 	for id: String in GameData.STAGES:
 		var b := Board.new()
-		b.build(Color.WHITE, id)
-		check(b.stage == id and b.tiles.size() == Board.layout(id).size(), "%s: board builds" % id)
+		b.build(id)
+		check(b.stage == id and b.tile_types.size() == Board.layout(id).size(), "%s: board builds" % id)
 		var count := {}
 		for c in b.tile_types:
 			count[b.tile_types[c]] = int(count.get(b.tile_types[c], 0)) + 1
-		check(b.tile_types.values().all(func(t): return Board.TILE_ART.has(t)), "%s: every tile type has art" % id)
+		check(b.tile_types.values().all(func(t): return StageView.TILE_ART.has(t)), "%s: every tile type has art" % id)
 		check(count.town == 2 and count.battle > 15 and count.event > 10 and count.item > 5, "%s: a mix of tile types %s" % [id, count])
 		b.free()
 

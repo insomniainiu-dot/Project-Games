@@ -88,9 +88,9 @@ func _fire(gx: float, gy: float, energy := 2.6) -> void:
 ## แผ่นหินแตกและเศษหินริมทางเดิน (รวมเป็น MultiMesh ก้อนเดียว ไม่เปลืองเครื่อง)
 func _build_paving() -> void:
 	var xf: Array[Transform3D] = []
-	for cell: Vector2i in _board.tiles:
+	for cell: Vector2i in _board.tile_types:
 		for d in Board.DIRS:
-			if _board.tiles.has(cell + d):
+			if _board.tile_types.has(cell + d):
 				continue
 			for i in 2:
 				if _rng.randf() < 0.3:

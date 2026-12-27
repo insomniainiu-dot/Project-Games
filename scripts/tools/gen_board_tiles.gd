@@ -1,6 +1,6 @@
 extends SceneTree
 ## วาดหน้าช่องเดินแบบพิกเซล 48x48 ต่อชนิด: แผ่นหินแกะสลัก + จานเคลือบสีตามชนิด + สัญลักษณ์นูน
-##   art/desert/tiles.png    สี (แถวเดียว เรียงตาม Board.TILE_ART)
+##   art/desert/tiles.png    สี (แถวเดียว เรียงตาม StageView.TILE_ART)
 ##   art/desert/tiles_n.png  R,G = ความลาดผิว (ให้แสงเฉียงเห็นร่อง/นูน)  B = ส่วนที่เรืองแสง
 ##   art/ship/tiles*.png     ชุดเดียวกันแต่เป็นแผ่นโลหะ (ด่านในยาน)
 ## Run:  godot --headless --path . --script res://scripts/tools/gen_board_tiles.gd
@@ -44,7 +44,7 @@ func _init() -> void:
 
 
 func _make(dir: String) -> void:
-	var kinds: Array = Board.TILE_ART
+	var kinds: Array = StageView.TILE_ART
 	var col := Image.create_empty(N * kinds.size(), N, false, Image.FORMAT_RGBA8)
 	var nrm := Image.create_empty(N * kinds.size(), N, false, Image.FORMAT_RGBA8)
 	var noise := FastNoiseLite.new()
