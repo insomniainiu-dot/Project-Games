@@ -1,17 +1,31 @@
 class_name MothershipHall
 extends LanderKit
-## ห้องโถงบ้านในยานแม่ (HD-2D) เดินเองได้: ประตูหกเหลี่ยมมียานจอดรอออก พื้นวงแหวน ลูกกลมลอย ห้องเครื่อง
+## ห้องโถงบ้านในยานแม่ (HD-2D) เดินเองได้: เหล็กเทาแถบเหลืองดำ มุมกล้องและแสงเดียวกับด่านบนดาว (StageCamera)
+## ชิ้นส่วน 3D ที่อยู่นิ่งอยู่ใน world/hall_set.gd
 ## ไฟล์นี้มีแค่ฉาก ตัวละคร การเดิน และกล้อง — เมนูกับกิจกรรมอยู่ที่ game/mothership_visit.gd
 ##   var h := MothershipHall.new();  viewport.add_child(h);  h.build("Psion", GameData.STAGES.desert.wild)
 
-const CAM := Vector3(0, 7.62, 24.84) # ไกลแต่เลนส์แคบ = ภาพแบนแบบ 2.5D
+const CAM := Vector3(0, 7.62, 24.84) # กล้องของฉากบินออกเท่านั้น (มุมต่ำ เห็นฟ้า) · ตอนเดินใช้ StageCamera
 const LOOK_Y := 1.85
 const FOV := 16.0
+const TURN_X := 5.0 # กล้องเลื่อนตามไปซ้ายขวาได้แค่นี้ ไม่ให้เห็นหลังผนังข้าง
+const HAZE := Color(0.2, 0.21, 0.29)
+const LAMP_COLOR := Color(1.0, 0.76, 0.48)
+## แดดลงตรงไหนบ้าง (x, z บนพื้น): แนวเดินกลางห้อง ลานหน้าบันได ยาน โต๊ะ แท่นจำลอง
+const SUNLIT: Array[Rect2] = [Rect2(-9.0, -1.4, 18.0, 2.3), Rect2(-2.9, -5.6, 5.6, 6.8), Rect2(-3.4, -13.0, 6.8, 5.4), Rect2(-7.0, 0.6, 3.0, 2.0), Rect2(3.6, 0.6, 3.4, 2.2)]
+const MOOD := {
+	"sun": StageCamera.SUN, "sun_energy": StageCamera.SUN_ENERGY, "lamps": 1.0,
+	"fill": Color(0.8, 0.84, 1.0), "fill_energy": 0.06, "ambient": StageCamera.AMBIENT, "ambient_energy": StageCamera.AMBIENT_ENERGY,
+	"hull": Color(0.96, 0.97, 1.0), "haze": HAZE, "haze_density": 0.006,
+	"vista": [Color(0.12, 0.1, 0.17), Color(0.32, 0.22, 0.3), Color(0.72, 0.45, 0.36), Color(1.0, 0.82, 0.62)],
+	"stone": Color(0.34, 0.35, 0.38), "far_stone": Color(0.08, 0.08, 0.1), "sand_light": Color(0.5, 0.5, 0.5), "sky_low": Color(0.85, 0.74, 0.62),
+	"shadow_tint": Vector3(0.95, 0.97, 1.08), "light_tint": Vector3(1.04, 1.0, 0.95),
+}
 const AREA := Rect2(-9.5, -3.7, 19.0, 6.5) # พื้นที่เดิน (x, z)
 
 ## จุดที่ใช้งานได้: pos = ป้ายลอย, at = จุดวัดระยะ, stand = ที่ยืนเมื่อสั่งให้เดินไปเอง
 const STATIONS := {
-	"gate": {"pos": Vector3(0, 3.75, -6.0), "at": Vector2(0, -3.9), "reach": 1.0, "stand": Vector2(0, -3.3)},
+	"gate": {"pos": Vector3(0, 2.3, -6.0), "at": Vector2(0, -3.9), "reach": 1.0, "stand": Vector2(0, -3.3)},
 	"rack": {"pos": Vector3(-8.6, 2.3, -2.6), "at": Vector2(-8.6, -2.3), "reach": 1.0, "stand": Vector2(-8.6, -1.75)},
 	"orb": {"pos": Vector3(-5.6, 2.95, -2.75), "at": Vector2(-5.6, -1.3), "reach": 1.05, "stand": Vector2(-5.6, -0.72)},
 	"pod": {"pos": Vector3(3.3, 2.7, -3.4), "at": Vector2(3.3, -2.9), "reach": 1.0, "stand": Vector2(3.3, -2.35)},
@@ -37,26 +51,28 @@ var _foes: Array = []
 var _foe := -1
 var leaving := false # กำลังเล่นฉากออกเดินทาง (depart)
 var departed := false
-var _far_focus := 0.0
+var _glow: OmniLight3D
+var _near: MeshInstance3D # ชั้นหน้าสุดของภาพ ติดกล้อง
+var _look := Vector3.ZERO
+var _cut := 0.0 # 0 = กล้องที่ล็อกไว้, 1 = กล้องของฉากบินออก
+var _checked := false
 
 
 func build(job: String, foes: Array) -> void:
 	_foes = foes
-	setup_ship("amber")
+	_setup(MOOD, "deck", 7)
 	_build_environment()
 	_build_camera()
-	_build_floor()
-	_build_gate()
-	_build_hall(-5.8, 0.72)
+	_lock_light()
+	_build_roof()
+	var things := HallSet.new()
+	add_child(things)
+	things.build()
 	_build_lander()
-	for s: float in [-1.0, 1.0]: # ต่อวิวให้เต็มช่องเวลาเดินไปริมห้อง
-		_vista(Vector3(s * 320 * 0.155 * 0.72, -5.8, -70), true, 0.72)
-	_build_sides()
-	_build_council()
-	_build_care()
-	_build_engineering()
-	_build_front()
-	_build_overhead()
+	for s: float in [-1.0, 0.0, 1.0]: # วิวนอกยาน
+		_vista(Vector3(s * 320 * 0.155 * 0.72, -5.8, -70), s != 0.0, 0.72)
+	_build_points()
+	_build_front_row()
 	_build_dust()
 	hero = ClassWalker3D.make(job, mood.sun)
 	hero.position = Vector3(0, 0.03, -1.7) # ห่างประตูพอที่จะไม่เผลอกดออก
@@ -126,12 +142,31 @@ func _process(delta: float) -> void:
 
 
 func _follow(k: float) -> void:
-	var to := Vector3(clampf(hero.position.x, -7.2, 7.2) * 0.86, 0, hero.position.z * 0.45) + CAM
-	if leaving: # ก้มกล้องลงและเข้าใกล้ช่องประตู ให้เห็นยานบินออกไปจนลับ
-		k *= 0.5
-		to = CAM + Vector3(0, -0.8, -4.1)
-		to += Vector3(randf_range(-1, 1), randf_range(-1, 1), 0) * 0.22 * _power
-	camera.position = camera.position.lerp(to, k)
+	var unit := PlanetBoard.SCALE
+	var to := Vector3(clampf(hero.position.x, -TURN_X, TURN_X), StageCamera.LOOK.y * unit, hero.position.z + StageCamera.LOOK.z * unit)
+	if not leaving:
+		_look = _look.lerp(to, k)
+	StageCamera.place(camera, _look)
+	if OS.is_debug_build() and not _checked:
+		_checked = StageCamera.check(camera, _look)
+	_glow.position = hero.position + Vector3(0.25, 1.5, 1.5) * unit
+	var away := camera.position.distance_to(hero.position)
+	var far := away + StageCamera.SHARP * unit
+	if leaving: # ฉากบินออก: ลดกล้องลงให้เห็นฟ้านอกประตู ตามยานไปจนลับ
+		_cut = minf(_cut + get_process_delta_time() / 2.2, 1.0)
+		var c := smoothstep(0.0, 1.0, _cut)
+		var low := CAM + Vector3(0, -0.8, -4.1) + Vector3(randf_range(-1, 1), randf_range(-1, 1), 0) * 0.06 * _power
+		camera.position = camera.position.lerp(low, c)
+		camera.rotation.x = lerpf(camera.rotation.x, -atan2(CAM.y - LOOK_Y, CAM.z), c)
+		camera.fov = lerpf(camera.fov, FOV, c)
+		_near.visible = false
+		away = camera.position.distance_to(hero.position)
+		far = lerpf(far, camera.position.z - LANDER.z + 3.0, c) # ยานต้องคม
+	env.fog_depth_begin = away + 2.5 * unit
+	env.fog_depth_end = away + (30.0 + 200.0 * _cut) * unit
+	var a := camera.attributes as CameraAttributesPractical
+	a.dof_blur_near_distance = away - StageCamera.SHARP * unit
+	a.dof_blur_far_distance = far
 
 
 # ================================================================ ฉากออกเดินทาง: เดินขึ้นยาน ปิดประตู เร่งเครื่อง บินออก
@@ -199,142 +234,136 @@ func _ground(p: Vector2) -> float:
 	return HALL_Y * ceilf(clampf((-4.32 - p.y) / 1.2, 0.0, 1.0) * 4.0) / 4.0
 
 
-# ================================================================ กล้อง
+# ================================================================ กล้องและแสง (ค่าที่ล็อกไว้ของทุกด่าน: StageCamera)
 func _build_camera() -> void:
 	camera = Camera3D.new()
-	camera.fov = FOV
-	camera.near = 10.0
+	camera.near = 4.0
 	camera.far = 200.0
-	var focus := (CAM - Vector3(0, LOOK_Y, 0)).length()
-	var at := CameraAttributesPractical.new()
-	at.dof_blur_far_enabled = true
-	_far_focus = focus + 9.5
-	at.dof_blur_far_distance = _far_focus # ยานที่จอดในช่องต้องคม
-	at.dof_blur_far_transition = 16.0
-	at.dof_blur_near_enabled = true
-	at.dof_blur_near_distance = focus - 3.6
-	at.dof_blur_near_transition = 2.6
-	at.dof_blur_amount = 0.11
-	camera.attributes = at
+	var a := CameraAttributesPractical.new()
+	a.dof_blur_near_enabled = true
+	a.dof_blur_far_enabled = true
+	a.dof_blur_near_transition = 5.0 * PlanetBoard.SCALE
+	a.dof_blur_far_transition = 12.0 * PlanetBoard.SCALE
+	a.dof_blur_amount = StageCamera.BLUR
+	camera.attributes = a
 	add_child(camera)
-	camera.look_at_from_position(CAM, Vector3(0, LOOK_Y, 0))
 	camera.current = true
-	ready.connect(_front_row, CONNECT_ONE_SHOT)
 
 
-## ราวของเบลอหน้าเลนส์ (ต้องรอให้กล้องอยู่ในฉากก่อน)
-func _front_row() -> void:
-	var row := []
-	for i in 9: # ราวเบลอหน้าเลนส์
-		row.append(["res://art/ship/pylon.png" if i % 4 == 0 else "res://art/ship/canisters.png", -0.5 + i * 0.25, 1.13 if i % 4 == 0 else 1.05, 16.4, 0.95])
-	foreground(camera, get_viewport().get_visible_rect().size, row)
-
-# ================================================================ พื้น ผนัง เหนือหัว
-func _build_floor() -> void:
-	_hull(Vector3(30, 0.5, 22), Vector3(0, -0.25, 3.0), DECK, 0.55)
-	_ring(Vector3(0, -0.01, -0.9), 3.1, 0.03, Color(0.4, 0.345, 0.29), 0.36)
-	for p: Vector3 in [Vector3(-2.2, 0.0, 3.2), Vector3(2.6, 0.0, 3.2), Vector3(8.6, 0.0, 1.2), Vector3(-8.6, 0.0, 0.4)]: # ตะแกรงมีไฟใต้พื้น
-		_hull(Vector3(64 * PX, 0.05, 32 * PX), p, GRATE, 0.5)
-		_light(p + Vector3(0, 0.25, 0), Color(1.0, 0.45, 0.16), 0.55, 1.5)
-	for s: float in [-1.0, 1.0]: # ไฟเส้นนำทาง
-		_strip(Vector3(5.6, 0.02, 0.03), Vector3(s * 6.2, 0.01, 0.42), 0.55)
-		_strip(Vector3(0.03, 0.02, 1.2), Vector3(s * 1.25, 0.01, -3.55), 0.8)
-
-
-func _build_sides() -> void:
-	_hull(Vector3(30, 0.6, 24), Vector3(0, 9.2, 5.0), MONO) # เพดาน กันแดดรั่ว
-	for s: float in [-1.0, 1.0]:
-		_hull(Vector3(4.0, 10, 0.1), Vector3(s * 13.3, 4.5, WALL_Z + 1.9), PANEL) # เสาแบนปิดริมห้อง (เดิมเป็นกำแพงลึก ดูเป็น 3D)
-		_hull(Vector3(0.34, 10, 0.14), Vector3(s * 11.4, 4.5, WALL_Z + 1.95), RIB)
-		_hull(Vector3(5.6, 1.25, 0.3), Vector3(s * 8.5, 1.45, WALL_Z + 0.2), CONDUIT)
-		_hull(Vector3(5.8, 0.7, 0.24), Vector3(s * 8.5, 0.35, WALL_Z + 0.2), RIB)
-		_hull(Vector3(5.7, 0.3, 1.7), Vector3(s * 8.55, 2.5, WALL_Z + 0.95), DECK) # ชั้นลอย
-		_hull(Vector3(5.75, 18 * PX, 0.14), Vector3(s * 8.55, 2.42, WALL_Z + 1.84), TRIM)
-		_strip(Vector3(5.5, 0.025, 0.03), Vector3(s * 8.55, 2.14, WALL_Z + 1.8), 1.3)
-		for i in 3:
-			_ship_prop("rail", Vector3(s * (6.85 + i * 80 * PX), 2.65, WALL_Z + 1.72))
-		_hull(Vector3(4.6, 1.5, 0.3), Vector3(s * 8.9, 3.9, WALL_Z + 0.1), GREEBLE)
-		_light(Vector3(s * 7.4, 1.5, WALL_Z + 1.3), Color(1.0, 0.6, 0.3), 1.1, 2.6)
-		_light(Vector3(s * 8.4, 3.6, WALL_Z + 1.2), Color(1.0, 0.66, 0.36), 1.3, 3.0)
-		var b := _hull(Vector3(0.95, 11, 0.1), Vector3(s * 5.15, 4.2, WALL_Z + 1.35), MONO) # ค้ำยันเอียงเข้าหาประตู
-		b.rotation_degrees.z = s * 11.0
-		var e := _hull(Vector3(0.3, 11, 0.1), Vector3(s * 5.72, 4.2, WALL_Z + 1.4), RIB)
-		e.rotation_degrees.z = s * 11.0
-		var l := _strip(Vector3(0.035, 3.2, 0.02), Vector3(s * 5.05, 2.6, WALL_Z + 1.42), 1.8)
-		l.rotation_degrees.z = s * 11.0
-		_banner_on_wall(Vector3(s * 7.2, 4.95, WALL_Z + 0.55))
-		_ship_prop("pipes", Vector3(s * 10.6, 0.0, -4.1), s)
+func _lock_light() -> void:
+	for c in get_children():
+		if c is DirectionalLight3D:
+			if (c as DirectionalLight3D).shadow_enabled:
+				c.basis = Basis.looking_at(StageCamera.SUN_DIR)
+				c.light_color = StageCamera.SUN
+				c.light_energy = StageCamera.SUN_ENERGY
+				c.light_angular_distance = 1.4
+			else:
+				c.light_energy = 0.06
+	env.ambient_light_color = StageCamera.AMBIENT
+	env.ambient_light_energy = StageCamera.AMBIENT_ENERGY
+	env.adjustment_contrast = 1.0
+	env.fog_enabled = true
+	env.fog_mode = Environment.FOG_MODE_DEPTH
+	env.fog_light_color = HAZE
+	env.fog_sky_affect = 0.0
+	env.fog_density = 0.55
+	_glow = OmniLight3D.new() # ไฟนวลตามผู้เล่น ให้หาตัวเจอแม้ยืนในเงา
+	_glow.light_color = Color(1.0, 0.86, 0.7)
+	_glow.light_specular = 0.0
+	_glow.light_energy = 0.4
+	_glow.omni_range = 3.0 * PlanetBoard.SCALE
+	add_child(_glow)
 
 
-func _build_overhead() -> void:
-	for s: float in [-1.0, 1.0]:
-		var b := _hull(Vector3(7.0, 0.8, 0.1), Vector3(s * 7.4, 5.55, -2.6), MONO)
-		b.rotation_degrees.z = s * -16.0
-		var t := _hull(Vector3(7.0, 18 * PX, 0.16), Vector3(s * 7.32, 5.1, -2.6), TRIM)
-		t.rotation_degrees.z = s * -16.0
-	_cable(Vector3(-9.5, 5.3, -3.4), Vector3(-3.2, 5.6, -3.4), 0.75, 0.05)
-	_cable(Vector3(2.4, 5.7, -3.3), Vector3(9.4, 5.2, -3.3), 0.85, 0.05)
-	_cable(Vector3(3.6, 5.6, -3.1), Vector3(9.0, 5.4, -3.1), 0.45, 0.035)
-	_beam(Vector3(8.8, 0.0, -1.0), 6.0, 0.35, 1.0, mood.sun, 0.14, -9.0)
-	_beam(Vector3(-8.4, 0.0, -1.2), 6.0, 0.35, 1.0, mood.sun, 0.12, 9.0)
+## หลังคาที่มองไม่เห็น มีแต่เงา: เว้นช่องให้แดดลงตรง SUNLIT บนพื้น (ที่อื่นอยู่ในเงา ใช้ไฟของแต่ละจุด)
+func _build_roof() -> void:
+	var y := 7.0
+	var shift := Vector2(StageCamera.SUN_DIR.x, StageCamera.SUN_DIR.z) / -StageCamera.SUN_DIR.y * y # พื้นตรงที่แดดผ่านจุดบนหลังคาตก
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var cell := 0.25
+	for j in 120:
+		var from := -1
+		for i in 161:
+			var at := Vector2(-20.0 + i * cell, -20.0 + j * cell) # จุดบนพื้น
+			var shut := i < 160 and not _sunlit(at + Vector2.ONE * cell * 0.5)
+			if shut and from < 0:
+				from = i
+			elif not shut and from >= 0:
+				var p := Vector2(-20.0 + from * cell, at.y) - shift
+				var q := Vector2(at.x, at.y + cell) - shift
+				for v: Vector2 in [p, Vector2(q.x, p.y), q, p, q, Vector2(p.x, q.y)]:
+					st.add_vertex(Vector3(v.x, y, v.y))
+				from = -1
+	var mi := MeshInstance3D.new()
+	mi.mesh = st.commit()
+	var m := StandardMaterial3D.new()
+	m.cull_mode = BaseMaterial3D.CULL_DISABLED
+	mi.material_override = m
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
+	add_child(mi)
 
 
-# ================================================================ ซ้าย: ตู้ชุด + วงแหวนลูกกลมลอย (แสงเย็น)
-func _build_council() -> void:
+func _sunlit(p: Vector2) -> bool:
+	for r in SUNLIT:
+		if r.has_point(p):
+			return fposmod(p.x + p.y * 0.35, 1.9) > 0.3 # คานช่องแสง
+	return false
+
+
+# ================================================================ ของที่ขยับและไฟของแต่ละจุด (ชิ้นส่วนนิ่งอยู่ใน hall_set.gd)
+func _build_points() -> void:
 	var c := Vector3(-5.6, 0.0, -2.75)
-	for i in 3:
-		_ring(c, 1.75 - i * 0.35, 0.1 * (i + 1), Color(0.42, 0.4, 0.38), 0.2)
 	_orb = _make_orb(c + Vector3(0, 1.85, 0))
-	_light(c + Vector3(0, 1.5, 0.9), COLD, 3.0, 4.2)
-	_beam(c + Vector3(0, 0.3, -0.1), 5.6, 0.75, 1.9, COLD, 0.3)
-	_ship_prop("console", Vector3(-3.35, 0.0, -3.5))
-	_light(Vector3(-3.35, 0.9, -3.0), COLD, 0.8, 1.6)
-	_ship_prop("suits", Vector3(-8.6, 0.0, -2.7))
-	_light(Vector3(-8.6, 1.4, -2.0), Color(1.0, 0.8, 0.55), 1.3, 2.4)
-
-
-# ================================================================ ขวา: ตู้รักษา ถังอำพัน เครื่องปั่นไฟ เสบียง (แสงร้อน)
-func _build_care() -> void:
-	_ship_prop("medpod", Vector3(3.3, 0.0, -3.4))
-	_light(Vector3(3.3, 1.2, -2.7), COLD, 1.8, 2.6)
-	_ring(Vector3(3.3, -0.01, -3.0), 0.95, 0.04, Color(0.42, 0.4, 0.38), 0.2)
-
-
-func _build_engineering() -> void:
-	var c := Vector3(5.15, 0.0, -3.2)
-	_hull(Vector3(2.1, 0.24, 1.4), c + Vector3(0, 0.08, 0), MONO)
-	_hull(Vector3(2.15, 0.1, 1.46), c + Vector3(0, 0.16, 0), TRIM)
-	_ship_prop("tank", c + Vector3(0, 0.22, 0.2))
-	var l := _light(c + Vector3(0, 0.9, 1.3), HOT, 2.4, 4.0)
-	l.set_meta("e", l.light_energy)
-	_flames.append(l)
-	_ship_prop("generator", Vector3(7.15, 0.0, -2.45))
-	_light(Vector3(7.15, 0.5, -1.85), HOT, 0.9, 2.0)
-	_cable(c + Vector3(0.7, 0.45, 0.35), Vector3(6.3, 0.3, -2.3), 0.22, 0.09)
-	_ship_prop("crates", Vector3(9.1, 0.0, -1.65))
-	_light(Vector3(9.0, 1.2, -1.0), WARM, 1.1, 2.2)
-
-
-# ================================================================ หน้าห้อง: โต๊ะลูกเต๋า + แท่นจำลองการต่อสู้
-func _build_front() -> void:
-	_ship_prop("table", Vector3(-5.6, 0.0, 1.5))
-	_light(Vector3(-5.6, 1.5, 1.7), WARM, 1.5, 2.6)
-	_ship_prop("canisters", Vector3(-9.0, 0.0, 2.2))
-	_ship_prop("crates", Vector3(9.8, 0.0, 2.3), -1.0)
-	var c := Vector3(5.7, 0.0, 1.3)
-	_ring(c, 1.0, 0.1, Color(0.4, 0.42, 0.44), 0.2)
-	_ring(c, 0.72, 0.15, Color(0.3, 0.34, 0.38), 0.16)
-	for i in 8: # ไฟรอบแท่น
-		var a := TAU * i / 8.0
-		_strip(Vector3(0.09, 0.03, 0.09), c + Vector3(cos(a) * 0.86, 0.11, sin(a) * 0.86), 2.4, COLD)
-	_light(c + Vector3(0, 0.9, 0.4), COLD, 2.2, 2.8)
+	_light(c + Vector3(0, 1.5, 1.0), COLD, 2.0, 3.6)
+	_beam(c + Vector3(0, 0.3, -0.1), 5.6, 0.75, 1.7, COLD, 0.16)
+	_picture("steel_suits", Vector3(-8.6, 0.04, -2.73))
+	_light(Vector3(-8.6, 1.5, -2.0), Color(1.0, 0.8, 0.55), 1.3, 2.4)
+	_picture("steel_screen", Vector3(-3.35, 0.9, -3.53))
+	_light(Vector3(-3.35, 1.1, -2.9), COLD, 0.9, 1.7)
+	_light(Vector3(3.3, 1.2, -2.5), COLD, 1.6, 2.6)
+	for q: Array in [[Vector3(5.15, 1.1, -2.1), 1.7, 3.2], [Vector3(7.8, 0.8, -2.0), 1.2, 2.2]]:
+		var l := _light(q[0], HOT, q[1], q[2])
+		l.set_meta("e", l.light_energy)
+		_flames.append(l)
+	_light(Vector3(9.0, 1.3, -0.9), WARM, 1.1, 2.4)
+	_light(Vector3(-5.6, 1.6, 1.8), WARM, 1.2, 2.4)
+	_light(Vector3(5.7, 0.9, 1.7), COLD, 1.7, 2.6)
+	for s: float in [-1.0, 1.0]:
+		_light(Vector3(s * 4.35, 1.95, -4.3), LAMP_COLOR, 1.5, 3.0) # โคมข้างบันได
+		_light(Vector3(s * 8.3, 1.7, WALL_Z + 1.3), LAMP_COLOR, 1.0, 2.8)
+		_light(Vector3(s * 7.4, 3.5, WALL_Z + 1.0), LAMP_COLOR, 0.8, 2.6)
+		_banner_on_wall(Vector3(s * 7.2, 5.1, WALL_Z + 0.5))
+		_light(Vector3(s * 4.6, 2.2, -10.0), LAMP_COLOR, 1.6, 4.0)
 	_holo = MeshInstance3D.new()
 	var m := ShaderMaterial.new()
 	m.shader = _shader(HOLO_SHADER)
 	_holo.material_override = m
-	_holo.position = c + Vector3(0, 0.2, 0)
+	_holo.position = Vector3(5.7, 0.2, 1.3)
 	_no_shadow(_holo)
 	add_child(_holo)
+
+
+## ภาพพิกเซลแปะหน้าของที่เป็นกล่อง 3D
+func _picture(n: String, pos: Vector3) -> void:
+	_no_shadow(_ship_prop(n, pos, 1.0, 1.0))
+
+
+## ท่อกับสายไฟมืดเบลอที่มุมล่างของจอ (ชั้นหน้าสุด) ติดกับกล้อง: วาดขอบฟุ้งในเชดเดอร์ เพราะเบลอใกล้ของกล้องกินขอบไม่พอ
+func _build_front_row() -> void:
+	_near = MeshInstance3D.new()
+	var q := QuadMesh.new()
+	q.size = Vector2.ONE * 2.0
+	var m := ShaderMaterial.new()
+	m.shader = _shader(FRONT_SHADER)
+	m.render_priority = 100
+	q.material = m
+	_near.mesh = q
+	_near.position.z = -5.0
+	_near.extra_cull_margin = 100.0
+	_no_shadow(_near)
+	camera.add_child(_near)
 
 
 ## ภาพโฮโลแกรมของมอนสเตอร์ (ท่ายืนจากชีตต่อสู้)
@@ -370,5 +399,26 @@ void fragment() {
 	l = floor(clamp(sqrt(l) * 1.25, 0.0, 1.0) * 6.0) / 6.0;
 	ALBEDO = mix(vec3(0.01, 0.06, 0.13), vec3(0.42, 0.92, 1.0), l * l) * (0.8 + 0.5 * scan);
 	ALPHA = 0.62 + 0.3 * scan;
+}
+"""
+
+const FRONT_SHADER := """
+shader_type spatial;
+render_mode unshaded, cull_disabled, blend_mix, depth_draw_never, depth_test_disabled, shadows_disabled, fog_disabled;
+float pipe(vec2 p, vec2 a, vec2 b, float r) { // ท่อจาก a ถึง b ขอบฟุ้ง
+	vec2 d = b - a;
+	float l = length(p - a - d * clamp(dot(p - a, d) / dot(d, d), 0.0, 1.0));
+	return 1.0 - smoothstep(r * 0.55, r * 1.45, l);
+}
+void vertex() { POSITION = vec4(VERTEX.xy, 1.0, 1.0); }
+void fragment() {
+	vec2 p = (SCREEN_UV * 2.0 - 1.0) * vec2(VIEWPORT_SIZE.x / VIEWPORT_SIZE.y, -1.0); // y ขึ้น
+	vec2 c = vec2(VIEWPORT_SIZE.x / VIEWPORT_SIZE.y, 1.0);
+	float a = pipe(p, vec2(-c.x - 0.1, -0.74), vec2(-c.x + 0.5, -1.12), 0.09);
+	a = max(a, pipe(p, vec2(-c.x + 0.02, -0.35), vec2(-c.x + 0.06, -1.1), 0.05));
+	a = max(a, pipe(p, vec2(c.x + 0.1, -0.7), vec2(c.x - 0.55, -1.14), 0.1));
+	a = max(a, pipe(p, vec2(c.x + 0.1, -0.5), vec2(c.x - 0.18, -1.1), 0.045));
+	ALBEDO = vec3(0.012, 0.011, 0.018);
+	ALPHA = a * 0.93;
 }
 """
