@@ -17,6 +17,17 @@ func _initialize() -> void:
 	_crate()
 	_leaf()
 	_tuft()
+	_sheet("sand", [Color("6e5a48"), Color("8a7259"), Color("a08667"), Color("b59b78"), Color("c4ac88")], 0.8, _sand)
+	_sheet("strata", [Color("4c3a34"), Color("6b5146"), Color("876a58"), Color("a18069"), Color("b6977c")], 1.5, _strata)
+	_sheet("crackle", [Color("33282a"), Color("5a4840"), Color("705b4e"), Color("82695a"), Color("947a68")], 1.4, _crackle)
+	_sheet("slab", [Color("453d3a"), Color("6d645c"), Color("847a6f"), Color("988d80"), Color("aca192")], 1.2, _slab)
+	_sheet("snow", [Color("8b93a8"), Color("a5aec0"), Color("bcc5d3"), Color("ced6e0"), Color("dde4ea")], 0.6, _snow)
+	_sheet("ice", [Color("3d5a78"), Color("55789a"), Color("6f95b4"), Color("90b3cb"), Color("bdd6e2")], 1.3, _ice)
+	_sheet("turf", [Color("3b3a30"), Color("4e4e3c"), Color("636349"), Color("797858"), Color("8f8c68")], 0.9, _turf)
+	_sheet("deck", [Color("2f3036"), Color("4b4c53"), Color("5f6067"), Color("73737a"), Color("8a898e")], 1.0, _deck)
+	_sheet("coral", [Color("4a3238"), Color("6a474c"), Color("86595c"), Color("a0706e"), Color("b98a84")], 1.5, _coral)
+	_sheet("cloth", [Color("5a4a44"), Color("8d7a6c"), Color("a8947f"), Color("bda993"), Color("cfbca4")], 0.5, _cloth)
+	_sheet("bone", [Color("6e6257"), Color("948674"), Color("b0a18c"), Color("c8baa3"), Color("dccfb8")], 0.8, _bone)
 	quit()
 
 
@@ -203,3 +214,129 @@ func _tuft() -> void:
 				for q: Vector2i in [Vector2i(0, 0), Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]:
 					img.set_pixel(f * 16 + c.x + q.x, c.y + q.y, Color(0.55, 0.85, 0.9, 0.8) if q != Vector2i.ZERO else Color(0.95, 1.0, 0.98, 0.8))
 	_save(img, "tuft")
+
+
+# ================================================================ ลายของแต่ละดินแดน
+## at(x, y) -> [ความสูง 0-1, ความสว่าง 0-1] · ไล่สีตาม ramp แล้วทำ normal จากความสูง
+func _sheet(n: String, ramp: Array, bump: float, at: Callable) -> void:
+	var img := Image.create(S, S, false, Image.FORMAT_RGB8)
+	var h := PackedFloat32Array()
+	h.resize(S * S)
+	for y in S:
+		for x in S:
+			var v: Array = at.call(x, y)
+			h[y * S + x] = v[0]
+			img.set_pixel(x, y, ramp[clampi(int(float(v[1]) * ramp.size()), 0, ramp.size() - 1)])
+	_save(img, n)
+	_normal(h, bump, n)
+
+
+## noise นุ่มต่อลายได้: ตาราง cells ช่องต่อภาพ
+func _soft(x: float, y: float, cells_x: int, cells_y: int, k: int) -> float:
+	var u := x / S * cells_x
+	var v := y / S * cells_y
+	var i := floori(u)
+	var j := floori(v)
+	var f := smoothstep(0.0, 1.0, u - i)
+	var g := smoothstep(0.0, 1.0, v - j)
+	var at := func(a: int, b: int) -> float: return fposmod(sin(posmod(a, cells_x) * 127.1 + posmod(b, cells_y) * 311.7 + k * 74.7) * 43758.5453, 1.0)
+	return lerpf(lerpf(at.call(i, j), at.call(i + 1, j), f), lerpf(at.call(i, j + 1), at.call(i + 1, j + 1), f), g)
+
+
+## ระยะถึงขอบเซลล์ (0 = ร่อง) และเลขเซลล์ ของตารางจุดสุ่ม
+func _cell(x: float, y: float, cells: int, k: int) -> Array:
+	var w := float(S) / cells
+	var a := 1e9
+	var b := 1e9
+	var own := 0.0
+	for j in range(-1, 2):
+		for i in range(-1, 2):
+			var c := Vector2i(floori(x / w) + i, floori(y / w) + j)
+			var r := posmod(c.x, cells) * 12.7 + posmod(c.y, cells) * 57.3 + k * 9.1
+			var p := (Vector2(c) + Vector2(fposmod(sin(r) * 4375.5, 1.0), fposmod(sin(r + 3.3) * 9371.1, 1.0)) * 0.8 + Vector2(0.1, 0.1)) * w
+			var d := p.distance_to(Vector2(x, y))
+			if d < a:
+				b = a
+				a = d
+				own = fposmod(sin(r + 1.7) * 7531.7, 1.0)
+			elif d < b:
+				b = d
+	return [b - a, own]
+
+
+func _sand(x: int, y: int) -> Array:
+	var bend := _soft(x, y, 4, 4, 30) * 9.0
+	var wave := 0.5 + 0.5 * sin((y + bend) * TAU / 8.0)
+	return [wave * 0.7 + _soft(x, y, 6, 6, 31) * 0.3, 0.26 + wave * 0.22 + _soft(x, y, 8, 8, 32) * 0.26 + _grain(x, y, 33) * 0.24]
+
+
+func _strata(x: int, y: int) -> Array:
+	var bend := _soft(x, y, 3, 3, 34) * 7.0
+	var row := floori((y + bend) / 8.0)
+	var part := fposmod(y + bend, 8.0)
+	var crack := posmod(x + row * 37, 40) < 1 and _grain(row, x / 40, 35) > 0.4
+	var tone := fposmod(sin(posmod(row, 12) * 91.7) * 4375.5, 1.0)
+	var h := 0.0 if part < 1.0 or crack else 0.45 + tone * 0.5
+	return [h, 0.04 if h == 0.0 else 0.2 + tone * 0.44 + _grain(x / 3, y, 36) * 0.18 + _grain(x, y, 37) * 0.14 + (0.08 if part < 2.0 else 0.0)]
+
+
+func _crackle(x: int, y: int) -> Array:
+	var c := _cell(x + _grain(x / 2, y / 2, 38), y, 7, 1)
+	var k := smoothstep(0.4, 2.6, float(c[0]))
+	return [k, 0.02 if float(c[0]) < 0.9 else 0.24 + float(c[1]) * 0.34 + _grain(x, y, 39) * 0.2 + k * 0.16]
+
+
+func _slab(x: int, y: int) -> Array:
+	var row := y / 16
+	var px := posmod(x + (row % 2) * 13 + (row / 2) * 7, 32)
+	var py := y % 16
+	var seam := px == 0 or py == 0
+	var tone := _grain((x + (row % 2) * 13 + (row / 2) * 7) / 32, row, 40)
+	var chip := _soft(x, y, 16, 16, 41) > 0.84
+	return [0.0 if seam else 0.5 if chip else 0.8 + tone * 0.2, 0.03 if seam else 0.22 + tone * 0.3 + _grain(x / 3, y / 2, 42) * 0.2 + _grain(x, y, 43) * 0.16 + (0.1 if px == 1 or py == 1 else 0.0) - (0.16 if chip else 0.0)]
+
+
+func _snow(x: int, y: int) -> Array:
+	var v := _soft(x, y, 5, 7, 44) * 0.6 + _soft(x, y, 12, 14, 45) * 0.4
+	return [v, 0.34 + v * 0.5 + (_grain(x, y, 46) - 0.5) * 0.26]
+
+
+func _ice(x: int, y: int) -> Array:
+	var c := _cell(x + y * 0.0, y, 5, 2)
+	var vein := smoothstep(0.0, 1.6, float(c[0]))
+	var shine := fposmod((x + y * 2 + int(float(c[1]) * 40.0)) / 24.0, 1.0)
+	return [float(c[1]) * 0.7 + vein * 0.3, 0.92 if vein < 0.45 else 0.14 + float(c[1]) * 0.38 + (0.22 if shine < 0.16 else 0.0) + _grain(x / 2, y / 2, 47) * 0.12]
+
+
+func _turf(x: int, y: int) -> Array:
+	var blade := _grain(x, y / 5 + x * 3, 48)
+	var v := _soft(x, y, 6, 6, 49) * 0.45 + blade * 0.4 + _grain(x, y, 50) * 0.15
+	return [v, 0.06 + v * 0.9]
+
+
+func _deck(x: int, y: int) -> Array:
+	var px := x % 48
+	var py := y % 24
+	var seam := px == 0 or py == 0
+	var rivet := (px in [4, 43]) and (py in [4, 19])
+	var tone := _grain(x / 48, y / 24, 51)
+	var wear := _soft(x, y, 9, 9, 52)
+	var tread := (x + (y / 3 % 2) * 3) % 6 == 0 and y % 3 == 1 and px > 8 and px < 40
+	return [0.0 if seam else 1.0 if rivet or tread else 0.7, 0.0 if seam else 0.9 if rivet else 0.24 + tone * 0.24 + wear * 0.26 + _grain(x, y, 53) * 0.12 + (0.14 if tread else 0.0)]
+
+
+func _coral(x: int, y: int) -> Array:
+	var c := _cell(x, y, 11, 3)
+	var k := smoothstep(0.2, 5.0, float(c[0]))
+	return [1.0 - k * 0.9, 0.86 - k * 0.62 + (_grain(x, y, 54) - 0.5) * 0.2 + float(c[1]) * 0.12]
+
+
+func _cloth(x: int, y: int) -> Array:
+	var fold := 0.5 + 0.5 * sin((x + _soft(x, y, 4, 4, 55) * 10.0) * TAU / 16.0)
+	return [fold, 0.22 + fold * 0.38 + ((x + y) % 2) * 0.1 + _grain(x / 2, y / 3, 56) * 0.2]
+
+
+func _bone(x: int, y: int) -> Array:
+	var v := _soft(x, y, 5, 10, 57) * 0.5 + _soft(x, y, 14, 20, 58) * 0.3 + _grain(x, y, 59) * 0.2
+	var crack := _soft(x, y, 9, 5, 60) > 0.93
+	return [0.0 if crack else v, 0.05 if crack else 0.2 + v * 0.8]

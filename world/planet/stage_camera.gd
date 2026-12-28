@@ -13,6 +13,7 @@ const AMBIENT := Color("6c6d90")
 const AMBIENT_ENERGY := 1.7
 const SHARP := 3.0 # คมในระยะนี้จากผู้เล่น
 const BLUR := 0.11
+const HAZE := {"ashara": Color(0.42, 0.31, 0.3), "palewick": Color(0.29, 0.34, 0.46), "brume": Color(0.36, 0.27, 0.38)} # สีไกลสุดของแต่ละดาว
 
 
 static func place(camera: Camera3D, look: Vector3) -> void:

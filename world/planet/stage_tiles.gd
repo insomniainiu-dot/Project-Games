@@ -1,6 +1,6 @@
 class_name StageTiles
 extends Node3D
-## ช่องเดินของด่านแถว: แท่นหินกลม ลายจาก art/stage/nodes (ภาพสี + ภาพเรืองแสง) ก้อนหินเชื่อมช่อง และลูกศรเหนือช่องที่ลงได้
+## ช่องเดินทั้งดาว: แท่นหินกลม ลายจาก art/stage/nodes (ภาพสี + ภาพเรืองแสง) ก้อนหินเชื่อมช่อง และลูกศรเหนือช่องที่ลงได้
 ##   show_kinds({เลขช่อง: "plain"/"fight"/"event"/"loot"})  ·  aim(ช่องที่ยืน, ช่องที่ผ่าน, ช่องที่หยุดได้)
 
 const RADIUS := 0.8
@@ -9,8 +9,11 @@ const GLOW := {"plain": 0.25, "fight": 1.0, "event": 1.0, "loot": 1.0, "here": 1
 const WIDE := {"loot": 1.9}
 const STONE := Color(0.6, 0.54, 0.5)
 
-var _kit: StageKit
+var _kit := StageKit.new()
+var _land: PlanetLand
 var _track: PlanetTrack
+var _shown := {}
+var _grid := {} # ช่องตาราง 1 หน่วย -> กลางช่องเดิน
 var _kinds := {}
 var _plates := {} # ช่อง -> MeshInstance3D
 var _links := {} # Vector2i -> [ลำดับแรก, จำนวน]
@@ -19,11 +22,17 @@ var _glows: Array[Node3D] = []
 var _arrow_tex: ImageTexture
 
 
-func build(kit: StageKit, track: PlanetTrack) -> void:
-	_kit = kit
+func build(land: PlanetLand, track: PlanetTrack) -> void:
+	_land = land
 	_track = track
-	var tiles: Dictionary = PlanetBoard.BOARDS[kit.place].tiles
-	for i: int in tiles:
+	_kit.land = land
+	add_child(_kit)
+	var kit := _kit
+	for i in track.cells.size():
+		var c := _at(i)
+		for dy in range(-1, 2):
+			for dx in range(-1, 2):
+				_grid[Vector2i(c.floor()) + Vector2i(dx, dy)] = c
 		var o := spot(i)
 		kit.tube("cobble", [o + Vector3(0, -0.4, 0), o + Vector3(0, -0.04, 0), o], [RADIUS * 1.03, RADIUS, RADIUS * 0.96], 20, Color(0.8, 0.75, 0.82))
 		kit.disc("cobble", o, RADIUS * 0.96, 20, Color(0.7, 0.66, 0.74))
@@ -39,9 +48,9 @@ func build(kit: StageKit, track: PlanetTrack) -> void:
 		_plates[i] = mi
 		_kinds[i] = "plain"
 	var dots: Array = []
-	for i: int in tiles:
+	for i in track.cells.size():
 		for n: int in track.cells[i].links:
-			if n > i and tiles.has(n):
+			if n > i:
 				var from := dots.size()
 				_dash(track.path(i, n), dots)
 				_links[Vector2i(i, n)] = [from, dots.size() - from]
@@ -61,26 +70,36 @@ func build(kit: StageKit, track: PlanetTrack) -> void:
 	sm.shader = DesertKit._shader(STONE_SHADER)
 	mm.material_override = sm
 	add_child(mm)
+	kit.finish()
 	aim(-1, [], [])
 
 
 ## กลางผิวช่อง (หน่วยของด่าน)
 func spot(i: int) -> Vector3:
-	var p: Vector2 = PlanetBoard.BOARDS[_kit.place].tiles[i]
-	return Vector3(p.x, _kit.floor_y(p.x, p.y) + TOP, p.y)
+	var p := _at(i)
+	return Vector3(p.x, _land.floor_y(p.x, p.y) + TOP, p.y)
+
+
+func _at(i: int) -> Vector2:
+	return _track.cells[i].pos / PlanetBoard.SCALE
+
+
+## จุดนี้อยู่บนผิวช่องไหม
+func over(p: Vector2) -> bool:
+	return _grid.has(Vector2i(p.floor())) and p.distance_squared_to(_grid[Vector2i(p.floor())]) < 0.6
 
 
 func _dash(world: PackedVector2Array, out: Array) -> void:
 	var line := PackedVector2Array()
 	for p in world:
-		line.append(PlanetBoard.to_board(_kit.place, p))
+		line.append(p / PlanetBoard.SCALE)
 	var total := SpaceLanes.length(line)
 	var n := int((total - 1.8) / 0.34) + 1
 	for i in n:
 		var p := SpaceLanes.along(line, total * 0.5 + (i - (n - 1) * 0.5) * 0.34)
-		if StageSkimmer.STAIRS.any(func(s: Array) -> bool: return absf(p.x - float(s[0])) < 1.2 and p.y > 0.6 and p.y < 2.75): # บันไดบอกทางเอง
+		if _land.on_stairs(p.x, p.y): # บันไดบอกทางเอง
 			continue
-		out.append(Vector3(p.x, _kit.floor_y(p.x, p.y) + 0.03, p.y))
+		out.append(Vector3(p.x, _land.floor_y(p.x, p.y) + 0.03, p.y))
 
 
 func show_kinds(kinds: Dictionary) -> void:
@@ -92,6 +111,9 @@ func show_kinds(kinds: Dictionary) -> void:
 
 
 func _paint(i: int, kind: String) -> void:
+	if _shown.get(i) == kind:
+		return
+	_shown[i] = kind
 	var mi: MeshInstance3D = _plates[i]
 	(mi.mesh as PlaneMesh).size = Vector2.ONE * float(WIDE.get(kind, 1.5))
 	var m := mi.material_override as ShaderMaterial
@@ -126,7 +148,6 @@ func aim(here: int, way: Array, land: Array) -> void:
 		for i in range(_links[k][0], _links[k][0] + _links[k][1]):
 			_stones.set_instance_color(i, Color(1.0, 0.74, 0.3) if on else STONE)
 			_stones.set_instance_custom_data(i, Color(1.0 if on else 0.0, 0, 0))
-
 
 func _arrow(at: Vector3) -> Node3D:
 	if _arrow_tex == null:

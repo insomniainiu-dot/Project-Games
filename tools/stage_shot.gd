@@ -1,11 +1,7 @@
 extends SceneTree
-## ถ่ายด่านแถว HD-2D มุมเดียวกับภาพต้นแบบ แล้ววัดตำแหน่งช่องบนจอและ FPS (รันแบบมีหน้าต่าง ไม่แตะเซฟ)
-##   Godot --path . --script res://tools/stage_shot.gd -- <โฟลเดอร์> [เลขช่องที่ยืน,...]
-
-## ตำแหน่งจอในตารางของ skill (ซ้าย, บน เป็น %)
-const WANT := {51: Vector2(5, 83), 66: Vector2(18, 81), 53: Vector2(30, 79), 65: Vector2(42, 79), 64: Vector2(55, 82), 50: Vector2(67, 81), 63: Vector2(79, 79), 62: Vector2(93, 81),
-	67: Vector2(40, 69), 68: Vector2(40, 61), 69: Vector2(41, 46), 48: Vector2(42, 38), 52: Vector2(71, 37), 49: Vector2(91, 52)}
-
+## ถ่ายด่านแถว HD-2D ด้วยกล้องที่ล็อกไว้ แล้วบอก FPS และช่องที่ถูกบัง (รันแบบมีหน้าต่าง ไม่แตะเซฟ)
+##   Godot --path . --script res://tools/stage_shot.gd -- <โฟลเดอร์> <ดาว> [พื้นที่,...|all|เลขช่อง,...] [check]
+## ภาพของแต่ละพื้นที่ยืนที่ช่องแถวหน้าทางซ้ายของทางข้ามกลาง (Fallen Skimmer = ช่อง 53 ตามภาพต้นแบบ) · check = ตรวจช่องที่มองไม่เห็นของทั้งดาว
 
 func _initialize() -> void:
 	_run()
@@ -14,44 +10,102 @@ func _initialize() -> void:
 func _run() -> void:
 	var args := OS.get_cmdline_user_args()
 	var out: String = args[0]
+	var id: String = args[1]
 	DirAccess.make_dir_recursive_absolute(out)
 	DisplayServer.window_set_flag(DisplayServer.WINDOW_FLAG_BORDERLESS, true)
 	DisplayServer.window_set_size(Vector2i(1600, 900))
 	DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED)
 	await process_frame
+	var t := Time.get_ticks_msec()
 	var map := PlanetMap.new()
-	map.build("brume")
+	map.build(id)
 	var track := PlanetTrack.new()
 	track.build(map)
-	var t := Time.get_ticks_msec()
+	print("layout in ", Time.get_ticks_msec() - t, " ms")
+	t = Time.get_ticks_msec()
 	var g := PlanetGround.new()
 	root.add_child(g)
 	g.build(map, "Vanguard", 1, track)
 	print("built in ", Time.get_ticks_msec() - t, " ms")
-	g.add_foe("Gale Stalker", "skimmer", 49, track.cells[49].pos + Vector2(0, -0.08))
-	g.person("Psion", map.spots.skimmer.giver)
-	g.person("Engineer", PlanetBoard.to_map("brume.skimmer", Vector2(4.6, -8.2)))
-	g.tiles.show_kinds({46: "event", 52: "loot", 49: "fight", 53: "loot"})
-	var cells: Array = Array(args[1].split(",")).map(func(s: String) -> int: return int(s)) if args.size() > 1 else [53]
-	for c: int in cells:
+	var kinds := {}
+	for s: String in track.spots:
+		kinds[track.spots[s]] = {"giver": "event", "c": "loot", "den": "fight", "s": "fight"}.get(s.get_slice(".", 0), "plain")
+	g.tiles.show_kinds(kinds)
+	var foes: Array = PlanetData.PLANETS[id].foes
+	for a: String in g.areas:
+		g.person("Psion", map.spots[a].giver)
+		var free: Array = (g.areas[a].board.tiles as Dictionary).keys().filter(func(i: int) -> bool: return track.cells[i].spot == "" and g.areas[a].board.tiles[i].y > 2.0 and g.areas[a].board.tiles[i].x > 2.0)
+		if not free.is_empty():
+			g.add_foe(foes[0], a, free[0], track.cells[free[0]].pos + PlanetGround.FOE_OFF)
+	var what: PackedStringArray = (args[2] if args.size() > 2 else "all").split(",")
+	if what[0] == "all":
+		what = PackedStringArray(g.areas.keys())
+	for w in what:
+		var c := int(w) if w.is_valid_int() else _front(g.areas[w], w)
 		g.hero.position = g.stand(track.cells[c].pos)
+		g._side = 1.0
 		g._follow(1.0)
-		if c == 53:
-			g.track_view.aim_at([63, 69], 53, [65, 64, 50, 46, 67, 68])
-		else:
-			g.track_view.aim_at([])
-		await create_timer(1.2).timeout
-		if c == 53:
-			var worst := 0.0
-			for i: int in WANT:
-				var p := g.camera.unproject_position(g.stage.to_global(g.tiles.spot(i))) / root.get_visible_rect().size * 100.0
-				worst = maxf(worst, maxf(absf(p.x - WANT[i].x), absf(p.y - WANT[i].y)))
-				if maxf(absf(p.x - WANT[i].x), absf(p.y - WANT[i].y)) > 1.0:
-					print("tile ", i, " at ", p.snapped(Vector2.ONE * 0.1), " want ", WANT[i])
-			print("tiles off by at most %.1f%% of the screen" % worst)
+		var near: Array = track.ends(c, -1, 2)
+		g.tiles.aim(c, track.through(c, -1, 2), near)
+		await create_timer(0.7).timeout
 		var from := Engine.get_frames_drawn()
 		var clock := Time.get_ticks_usec()
-		await create_timer(1.5).timeout
-		print("tile ", c, ": ", roundi((Engine.get_frames_drawn() - from) * 1e6 / (Time.get_ticks_usec() - clock)), " fps at ", root.size)
-		root.get_texture().get_image().save_png(out.path_join("stage_%d.png" % c))
+		await create_timer(0.6).timeout
+		print(w, " (tile ", c, "): ", roundi((Engine.get_frames_drawn() - from) * 1e6 / (Time.get_ticks_usec() - clock)), " fps at ", root.size)
+		root.get_texture().get_image().save_png(out.path_join("%s_%s.png" % [id, w]))
+	if args.size() > 3:
+		await _check(g, track)
 	quit()
+
+
+func _front(a: StageArea, name: String) -> int:
+	if name == "skimmer":
+		return 53
+	var best := -1
+	var least := 1e9
+	for i: int in a.board.tiles:
+		var p: Vector2 = a.board.tiles[i]
+		var d := absf(p.x - a.board.mid + 1.8) + absf(p.y - 3.1) * 4.0
+		if d < least:
+			least = d
+			best = i
+	return best
+
+
+## วาดทุกช่องเป็นสีล้วน แล้วดูว่าเหลือให้เห็นกี่ส่วนเมื่อยืนที่ช่องนั้น
+func _check(g: PlanetGround, track: PlanetTrack) -> void:
+	g.hero.visible = false
+	g.tiles.aim(-1, [], [])
+	var pale := StandardMaterial3D.new()
+	pale.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	pale.disable_fog = true
+	pale.albedo_color = Color(0, 40, 0)
+	var bad: Array = []
+	for i in track.cells.size():
+		var mi: MeshInstance3D = g.tiles._plates[i]
+		var old := mi.material_override
+		g.hero.position = g.stand(track.cells[i].pos)
+		g._follow(1.0)
+		var seen: Array[float] = []
+		for on_top in [true, false]:
+			var m := pale.duplicate() as StandardMaterial3D
+			m.no_depth_test = on_top
+			mi.material_override = m
+			await process_frame
+			await process_frame
+			await process_frame
+			var img := root.get_texture().get_image()
+			var p := g.camera.unproject_position(mi.global_position)
+			var n := 0
+			for y in range(-26, 27, 2):
+				for x in range(-46, 47, 2):
+					var q := Vector2i(p) + Vector2i(x, y)
+					if Rect2i(Vector2i.ZERO, img.get_size()).has_point(q):
+						var k := img.get_pixelv(q)
+						if k.g > 0.75 and k.g > k.r + 0.12 and k.g > k.b + 0.12:
+							n += 1
+			seen.append(n)
+		mi.material_override = old
+		if seen[1] < seen[0] * 0.72:
+			bad.append([i, track.cells[i].area, roundi(seen[1] / maxf(seen[0], 1.0) * 100.0)])
+	print("tiles hidden more than 28%%: %d of %d %s" % [bad.size(), track.cells.size(), bad])

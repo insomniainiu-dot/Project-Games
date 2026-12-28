@@ -2,26 +2,31 @@
 
 | | |
 |---|---|
-| Lane | `art` (`world/planet/`, `art/stage/`) + แก้ข้าม lane ที่ `core` (`game/space/planet_*.gd`) |
+| Lane | `art` (`world/planet/`, `art/stage/`) + แก้ข้าม lane ที่ `core` (`game/space/planet_*.gd`, `tests/planet_tests.gd`) |
 | Branch | `art/20261228-stage-look` (แตกจาก `core/20261227-planets` ที่ยังไม่ merge) |
 | Task | ไม่มีเลข |
 | ใคร | Tone + AI session (Claude) |
 | เริ่ม | 2026-12-28 |
-| สถานะ | review (รอ Tone ดูภาพด่านแรกก่อนทำด่านอื่น) |
+| สถานะ | review (รอ Tone ดูภาพครบทุกด่าน) |
 
 ## เป้าหมาย
-ลองทำด่าน Fallen Skimmer (Old Brume) ให้หน้าตาตาม skill `octopath-stage-look` เป็นด่านแรก
+Tone อนุมัติหน้าตาด่านแรกแล้ว: ล็อกแสงและมุมกล้องแบบนี้กับทุกพื้นที่บนดาว 3 ดวง (15 พื้นที่) ของในฉากต้องเข้ากับพื้นที่และธีมเกม ดาวม่วง (Old Brume) ไม่มีแม่น้ำ และ Fallen Skimmer ไม่มีโครมไฟ ใช้คริสตัลเรืองแสงแทน
 
-## ไฟล์ที่แตะ
-- ใหม่: `game/space/planet_board.gd` (ตำแหน่งช่อง), `world/planet/stage_*.gd`, `art/stage/**`, `scripts/tools/gen_stage_art.gd`, `tools/stage_shot.gd`
-- แก้: `world/planet/planet_ground.gd`, `world/planet/track_view.gd`, `game/space/planet_track.gd`, `planet_trip.gd`, `planet_visit.gd`
+## ไฟล์หลัก
+- `game/space/planet_board.gd`: ตำแหน่งช่องแบบแถวของทุกพื้นที่
+- `world/planet/planet_land.gd`: พื้นต่อเนื่องทั้งดาว + เงาเมฆ · `stage_look.gd`: ตารางหน้าตาของ 15 พื้นที่ · `stage_props.gd`, `stage_scatter.gd`, `stage_area.gd`, `stage_road.gd`: ของในฉาก บันได สะพาน ถนน
+- `art/stage/`: ลายพื้น (สร้างด้วย `scripts/tools/gen_stage_art.gd`) และพื้นที่คำนวณไว้แล้ว `land_*.res`
+- ลบ `track_view.gd`, `stage_skimmer.gd` (ถูกแทนด้วยไฟล์ข้างบน)
 
-## ทำแล้ว
-- ย้ายแค่ตำแหน่งช่องในพื้นที่ `brume.skimmer` เลขช่อง เส้นเชื่อม และเคสเหมือนเดิม เซฟเดิมใช้ได้
-- กล้อง แสง และระยะชัดผสมไปเป็นของด่านเมื่อเดินเข้า และกลับเป็นของดาวเมื่อเดินออก
-- test: `planet_tests`, `planet_play_tests`, `space_tests`, `stage_tests` ผ่าน · ภาพ: `tools/stage_shot.gd`
+## ต้องรู้
+- **แก้ผังช่องหรือรูปพื้นเมื่อไร ต้องรัน `tools/bake_land.gd` ใหม่** `planet_tests` จะฟ้องถ้าลืม
+- เลขช่อง เส้นเชื่อม และเคสเหมือนเดิม
+- เกณฑ์พื้นที่เดินใน `planet_tests` ลดจาก 4000 เป็น 1200 ตร.ม. เพราะพื้นที่เดินเหลือแค่ด่านกับถนน (ตอนนี้ราว 1500–1600)
+- ดูภาพ: `tools/stage_shot.gd -- <folder> <planet> all check`
 
 ## เหลือ
-- รอ Tone อนุมัติหน้าตาก่อนแปลงพื้นที่อื่น · ฉากต่อสู้ยังเป็นแบบเดิม
+- รอ Tone ดูภาพ · ฉากต่อสู้ยังเป็นแบบเดิม (ยังใช้ `planet_kit.gd`) · กระดานหลักยังไม่ได้แปลง
 - ต้องเข้า `Develop` พร้อมหรือหลัง `core/20261227-planets`
-- skill อยู่ในเครื่องของ Tone ยังไม่ได้อยู่ใน repo และยังไม่ได้เพิ่มกฎลง `CLAUDE.md`
+
+## Requests
+- `docs`: เพิ่มกติกาหน้าตาด่านบนดาวใน `ART_DIRECTION.md` หลัง merge
