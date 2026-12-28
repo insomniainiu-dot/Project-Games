@@ -130,6 +130,7 @@ static func damage_for(actor: Dictionary, target: Dictionary, skill: String, suc
 		raw *= float(mod(actor, "short_skill_mult", 1.0))
 	if skill == "attack":
 		raw *= float(mod(actor, "attack_mult", 1.0)) # Full Automation
+	raw *= float(mod(actor, "skill_mult." + skill, 1.0)) # Unbound Blade
 	raw *= float(mod(actor, "perfect_mult" if perfect else "imperfect_mult", 1.0)) # All or Nothing
 	var red := reduction(target, d.kind, perfect and d.perfect.has("pierce"))
 	if perfect and d.kind == "phys":

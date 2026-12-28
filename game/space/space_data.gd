@@ -60,6 +60,7 @@ const CAPTAIN := {
 	"Psion": {"name": "Mind Static", "desc": "Overloads their systems, the crew loses its next turn, and your Energy fills up."},
 	"Infiltrator": {"name": "Boarding Party", "desc": "Breaks a random part, does some hull damage and steals Gold."},
 	"Onyx": {"name": "Blackout Shot", "desc": "Shorts out their shield, then hits the hull.\nYou recover 2 Energy."},
+	"Argent": {"name": "Orbital Cut", "desc": "Sends a blade around their shield.\nCuts the part you aim at, then the hull."},
 }
 
 const MODULES := {

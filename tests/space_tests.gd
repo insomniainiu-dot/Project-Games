@@ -218,6 +218,8 @@ func _boss_and_captains() -> void:
 				check(r.stolen > 0 and r.units[1].broken.size() == 1, "Infiltrator steals and sabotages")
 			"Onyx":
 				check(r.units[1].hull < hull and r.units[1].shield < r.units[1].max_shield, "Onyx shorts the shield and hits the hull")
+			"Argent":
+				check(r.units[1].hull < hull and r.units[1].parts.guns < c.units[1].parts.guns and r.units[1].shield == r.units[1].max_shield, "Argent cuts the part and the hull around the shield")
 			_:
 				check(r.units[1].hull < hull and r.units[1].shield == r.units[1].max_shield, "Vanguard goes through the shield")
 
