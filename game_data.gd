@@ -52,6 +52,13 @@ const JOBS := {
 		"start_weapon": "Ion Pistol",
 		"suggested": ["arsenal_l", "target_lock", "arsenal_r", "field_kit", "arsenal_out", "unstable_core", "arsenal_in", "hub"],
 	},
+	"Argent": {
+		"desc": "Tech swordfighter. Her blade cuts on its own.",
+		"base": {"hp": 29, "atk": 8, "def": 4, "mag": 8, "spd": 5, "lck": 3},
+		"grow": {"hp": 5, "atk": 2, "def": 1, "mag": 2, "spd": 1, "lck": 0},
+		"start_weapon": "Ring Blade",
+		"suggested": ["orbit_l", "guided_edge", "orbit_r", "halo_ring", "orbit_out", "keen_orbit", "orbit_in", "hub"],
+	},
 }
 const START_JOB := "Psion"
 const FREE_RESET_LEVEL := 5 # รีเซ็ต Passive Tree ฟรีถึงเลเวลนี้
@@ -87,6 +94,7 @@ const ITEMS := {
 	"Focus Rod": {"type": "weapon", "weapon_type": "rod", "price": 0, "mag": 3, "desc": "A simple psionic amplifier."},
 	"Combat Knife": {"type": "weapon", "weapon_type": "melee", "price": 0, "atk": 2, "spd": 1, "desc": "Small, quiet, always within reach."},
 	"Ion Pistol": {"type": "weapon", "weapon_type": "bow", "price": 0, "atk": 1, "spd": 2, "desc": "A compact sidearm with a glowing cell."},
+	"Ring Blade": {"type": "weapon", "weapon_type": "melee", "price": 0, "atk": 2, "mag": 1, "desc": "A long blade steered by a ring of light."},
 	"Ion Rod": {"type": "weapon", "weapon_type": "rod", "price": 90, "atk": 2, "mag": 6, "desc": "Hums with charged particles."},
 	"Plasma Blade": {"type": "weapon", "weapon_type": "melee", "price": 110, "atk": 6, "desc": "A sturdy blade with a heated edge."},
 	"Pulse Rifle": {"type": "weapon", "weapon_type": "bow", "price": 150, "atk": 6, "spd": 3, "desc": "Light and quick."},
