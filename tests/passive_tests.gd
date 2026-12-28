@@ -45,7 +45,7 @@ func _data() -> void:
 	for e in errors:
 		print("    ", e)
 	check(errors.is_empty(), "PassiveTree.validate() finds no problems")
-	eq(PassiveTree.NODES.size(), 61, "61 nodes")
+	eq(PassiveTree.NODES.size(), 71, "71 nodes")
 	for job in GameData.JOBS:
 		check(PassiveTree.start_of(job) != "", "%s has a start node" % job)
 	check(PassiveTree.neighbors("assault_in").has("hub") and PassiveTree.neighbors("hub").has("assault_in"), "links work both ways")
@@ -74,8 +74,8 @@ func _data() -> void:
 
 ## AI สู้จบได้ด้วยบิลด์เต็ม (เส้นทางแนะนำ + Keystone ของแฉกตัวเอง + สะพาน) ไม่มี action ผิดกติกา
 func _ai_builds() -> void:
-	var keystone := {"Vanguard": ["juggernaut"], "Marksman": ["one_shot"], "Engineer": ["full_automation"], "Psion": ["glass_mind"], "Infiltrator": ["all_or_nothing"], "Onyx": ["dead_zone"]}
-	var bridges := {"Vanguard": ["point_blank"], "Marksman": ["smart_rounds"], "Engineer": ["neural_link"], "Psion": ["toxic_mind"], "Infiltrator": ["ambush"], "Onyx": ["dig_in"]}
+	var keystone := {"Vanguard": ["juggernaut"], "Marksman": ["one_shot"], "Engineer": ["full_automation"], "Psion": ["glass_mind"], "Infiltrator": ["all_or_nothing"], "Onyx": ["dead_zone"], "Argent": ["unbound_blade"]}
+	var bridges := {"Vanguard": ["point_blank"], "Marksman": ["smart_rounds"], "Engineer": ["neural_link"], "Psion": ["toxic_mind"], "Infiltrator": ["ambush"], "Onyx": ["dig_in"], "Argent": ["braced_edge"]}
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 9
 	var ok := true
@@ -168,7 +168,7 @@ func _player() -> void:
 	p.change_job("Psion")
 	eq(p.allocated(), mine, "switching back restores the old tree")
 
-	section("saved trees after the sixth arm")
+	section("saved trees after a new arm")
 	var old := lv(6)
 	old.change_job("Infiltrator")
 	check(old.set_tree(["shadow_r", "pickpocket"]), "setup: a tree on one arm")
@@ -180,6 +180,23 @@ func _player() -> void:
 	back.from_dict(saved)
 	eq(back.allocated(), [], "a tree cut by the new layout is refunded")
 	eq(back.unspent_points(), back.passive_points(), "every point comes back")
+	saved.trees["Onyx"] = ["arsenal_r", "dig_in", "assault_l"] # ผัง 6 แฉก: Dig In เคยติดกับ Assault
+	back.from_dict(saved)
+	back.change_job("Onyx")
+	eq(back.allocated(), [], "a tree cut by the seventh arm is refunded")
+
+	section("Unbound Blade")
+	var ar := lv(20)
+	ar.change_job("Argent")
+	var arm: int = ar.stat("def")
+	check(ar.set_tree(["orbit_l", "guided_edge", "orbit_out", "keen_orbit", "unbound_blade"]), "setup: reach the keystone")
+	check(ar.stat("def") < arm, "ARM drops")
+	var hero := CCBattle.create_battle(CCBridge.config(ar, "Goblin", 1)).units[0] as Dictionary
+	var plain := hero.duplicate(true)
+	plain.mods = {}
+	var foe := CCBattle.create_battle(CCBridge.config(ar, "Goblin", 1)).units[1] as Dictionary
+	check(CCBattle.damage_for(hero, foe, "orbit_blade", 2) > CCBattle.damage_for(plain, foe, "orbit_blade", 2), "Orbit Blade hits harder")
+	eq(CCBattle.damage_for(hero, foe, "attack", 2), CCBattle.damage_for(plain, foe, "attack", 2), "Attack is unchanged")
 
 	section("set_tree / reset")
 	var q := lv(4)
