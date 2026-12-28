@@ -189,6 +189,13 @@ func _planet(id: String) -> void:
 	var was := v.trip.node
 	await _press(KEY_SPACE)
 	check(v._busy and v.trip._dice[0].is_rolling, "Space rolls the die")
+	while v.trip._dice[0].is_rolling:
+		await process_frame
+	for i in 5:
+		if v.trip._count.text != "":
+			break
+		await process_frame
+	check(v.trip._count.text == str(v.trip._dice[0].value), "the steps match the die: %s and %d" % [v.trip._count.text, v.trip._dice[0].value])
 	var keys: Array = [KEY_W, KEY_D, KEY_S, KEY_A]
 	for i in 3000:
 		if not v._busy:

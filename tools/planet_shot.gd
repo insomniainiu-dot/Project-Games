@@ -66,6 +66,8 @@ func _visit(out: String, id: String) -> void:
 		var p: Vector2 = v.track.cells[v.trip.node].pos
 		v.ground.hero.position = Vector3(p.x, 0.03, p.y)
 		v._begin()
+		v.trip._dice[0].value = 4 # หน้าเต๋าตรงกับแต้มที่กำหนด
+		v.trip._dice[0].queue_redraw()
 		v.trip.turn(4)
 		await _shot(out, "%s_visit_%s" % [id, a])
 		v.trip._picked.emit(v.trip._options.keys()[0])
