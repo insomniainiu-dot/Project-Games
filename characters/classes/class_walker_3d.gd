@@ -1,6 +1,6 @@
 class_name ClassWalker3D
 extends MeshInstance3D
-## ตัวละคร 6 อาชีพ (5 อาชีพชุด v5 + Onyx ที่เฟรมละเอียดสองเท่า) เดินได้ 8 ทิศ (ชุดเดียวกับในฉากต่อสู้) ใช้ในห้องที่เดินเองได้
+## ตัวละคร 7 อาชีพ (5 อาชีพชุด v5 + Onyx กับ Argent ที่เฟรมละเอียดสองเท่า) เดินได้ 8 ทิศ (ชุดเดียวกับในฉากต่อสู้) ใช้ในห้องที่เดินเองได้
 ## ชีต characters/walk/<job>.png ส่งออกจาก art/pixellab_src/class_poses_v5/<job>_8dir.pxo
 ##   var c := ClassWalker3D.make("Psion", mood.sun);  c.face(Vector2(1, 0));  c.move("walk", true)
 

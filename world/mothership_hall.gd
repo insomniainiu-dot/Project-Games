@@ -24,6 +24,7 @@ const CREW := {
 	"Psion": [Vector2(-3.55, -1.45), Vector2(-1, -0.4)], "Vanguard": [Vector2(1.95, -3.35), Vector2(-0.5, 1)],
 	"Engineer": [Vector2(6.6, -1.35), Vector2(0.4, -1)], "Infiltrator": [Vector2(-6.95, 1.35), Vector2(1, 0)],
 	"Marksman": [Vector2(-4.25, 1.35), Vector2(-1, 0)], "Onyx": [Vector2(2.4, 1.3), Vector2(-0.6, 1)],
+	"Argent": [Vector2(8.3, 1.4), Vector2(-1, 0.4)],
 }
 ## สิ่งกีดขวาง: กล่อง (x, z, กว้าง, ลึก) และวงกลม (x, z, รัศมี)
 const BOXES: Array[Rect2] = [Rect2(-9.8, -3.7, 2.4, 1.35), Rect2(-4.15, -3.7, 1.6, 0.55), Rect2(2.5, -3.7, 1.6, 0.7), Rect2(3.95, -3.7, 2.35, 1.35),

@@ -1,0 +1,55 @@
+S 90 64 #353035 .
+S 100 64 #353035 .
+S 90 65 #353035 .
+S 100 65 #353035 .
+S 89 66 #353035 .
+S 90 66 #353035 .
+S 101 66 #353035 .
+SE 100 64 #48424a .
+SE 100 65 #48424a .
+SE 93 66 #48424a .
+E 101 64 #353035 .
+E 101 65 #353035 .
+E 100 66 #353035 .
+E 101 66 #353035 .
+S 89 68 #221719 #221719 #221719 #221719 #221719
+S 98 68 #221719 #221719 #221719 #221719 #221719
+SE 91 68 #221719 #221719 #221719 #221719 #221719
+S 89 69 #221719 #cfcad6 #3a1d0e #3a1d0e #f3cdb6
+S 98 69 #f3cdb6 #3a1d0e #3a1d0e #cfcad6 #221719
+SE 91 69 #221719 #cfcad6 #3a1d0e #3a1d0e #f3cdb6
+S 89 70 #f3cdb6 #f5f5f7 #3a1d0e #a8560c #fbe2d3
+S 98 70 #fbe2d3 #a8560c #3a1d0e #f5f5f7 #f3cdb6
+SE 91 70 #f3cdb6 #f5f5f7 #3a1d0e #a8560c #fbe2d3
+S 89 71 #fbe2d3 #f5f5f7 #a8560c #f0a31c #fbe2d3
+S 98 71 #fbe2d3 #f0a31c #a8560c #f5f5f7 #fbe2d3
+SE 91 71 #fbe2d3 #f5f5f7 #a8560c #f0a31c #fbe2d3
+S 89 72 #fbe2d3 #f5f5f7 #f0a31c #ffd36b #fbe2d3
+S 98 72 #fbe2d3 #ffd36b #f0a31c #f5f5f7 #fbe2d3
+SE 91 72 #fbe2d3 #f5f5f7 #f0a31c #ffd36b #fbe2d3
+S 89 73 #f0b8a4 #fbe2d3 #e9b9a2 #e9b9a2 #fbe2d3
+S 98 73 #fbe2d3 #e9b9a2 #e9b9a2 #fbe2d3 #f0b8a4
+SE 91 73 #f0b8a4 #fbe2d3 #e9b9a2 #e9b9a2 #fbe2d3
+SE 98 68 #221719 #221719 #221719 #221719
+SE 98 69 #f3cdb6 #3a1d0e #3a1d0e #cfcad6
+SE 98 70 #fbe2d3 #a8560c #3a1d0e #f5f5f7
+SE 98 71 #fbe2d3 #f0a31c #a8560c #f5f5f7
+SE 98 72 #fbe2d3 #ffd36b #f0a31c #f5f5f7
+SE 98 73 #fbe2d3 #e9b9a2 #e9b9a2 #fbe2d3
+E 98 68 #221719 #221719 #221719 #221719 #221719
+E 98 69 #221719 #cfcad6 #3a1d0e #3a1d0e #f3cdb6
+E 98 70 #f3cdb6 #f5f5f7 #3a1d0e #a8560c #fbe2d3
+E 98 71 #fbe2d3 #f5f5f7 #a8560c #f0a31c #fbe2d3
+E 98 72 #fbe2d3 #f5f5f7 #f0a31c #ffd36b #fbe2d3
+E 98 73 #f0b8a4 #fbe2d3 #e9b9a2 #e9b9a2 #fbe2d3
+S 95 75 #b0655c #b0655c
+SE 97 75 #b0655c #b0655c
+E 101 75 #b0655c #f3cdb6
+E 102 85 #171516 -
+NE 104 79 #171516
+NE 104 80 #171516
+N 104 80 #171516
+N 86 80 #171516
+SE 83 80 #171516
+sword 100 79 #171516 -
+sword 101 83 -
