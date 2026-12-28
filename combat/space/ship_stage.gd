@@ -389,6 +389,15 @@ func captain(job: String, part: String) -> void:
 			fx.tracer(spot(HERO, "guns"), spot(FOE), 6.0, 0.35, BattleFx.PSI)
 			fx.burst("spark", spot(FOE), 90, 0.45, BattleFx.PSI)
 			_shake = 1.1
+		"Argent":
+			fx.tracer(spot(HERO, "guns"), spot(FOE, part), 5.0, 0.3, BattleFx.PSI)
+			await _wait(0.15)
+			fx.burst("slash", spot(FOE, part), 96, 0.35, BattleFx.PSI)
+			_shake = 0.7
+			await _wait(0.3)
+			fx.burst("slash", spot(FOE), 130, 0.4, BattleFx.PSI, -1.0)
+			fx.burst("spark", spot(FOE), 80, 0.4, BattleFx.PSI)
+			_shake = 1.1
 		_:
 			await fx.fly("orb", spot(HERO), spot(FOE), 16, 0.5, BattleFx.GOLD, 0.8)
 			fx.burst("smoke", spot(FOE), 60, 0.6, BattleFx.DUST)

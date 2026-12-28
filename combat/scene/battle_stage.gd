@@ -22,6 +22,7 @@ const LOOKS := {
 	"twin_stab": {"how": "melee", "colors": BattleFx.STEEL, "heavy": 0.5, "twice": true},
 	"charged_shot": {"how": "shot", "colors": BattleFx.EMBER, "heavy": 1.2, "charge": true},
 	"overload_shot": {"how": "shot", "colors": BattleFx.PSI, "heavy": 1.1, "charge": true},
+	"orbit_blade": {"how": "melee", "colors": BattleFx.PSI, "heavy": 0.9},
 	"deploy_drone": {"how": "drone", "colors": BattleFx.PSI, "heavy": 0.0},
 	"blood_siphon": {"how": "melee", "colors": BattleFx.BLOOD, "heavy": 0.7},
 	"singularity": {"how": "hole", "colors": BattleFx.MIND, "heavy": 1.5},

@@ -177,6 +177,13 @@ func _new_job_skills() -> void:
 	eq(CCBattle.skills_for({"job": "Onyx"}), ["attack", "spell", "overload_shot"], "Onyx skills")
 	var ox := act(battle("Onyx", st(100, 10, 5, 3, 100), st(400, 1, 0, 1, 1), {"guard": 1}), {"type": "skill", "skill": "overload_shot", "focus": 1})
 	check(ox.log.any(func(ev: Dictionary) -> bool: return ev.t == "check" and ev.skill == "overload_shot"), "Overload Shot resolves in battle")
+	# Orbit Blade: เช็คด้วย TEC แต่พลังมาจาก ATK, Perfect ฟันซ้ำ, ใช้กับปืนไม่ได้
+	eq(CCBattle.skills_for({"job": "Argent"}), ["attack", "spell", "orbit_blade"], "Argent skills")
+	var ob := act(battle("Argent", st(100, 10, 5, 100, 100), st(400, 1, 0, 1, 1), {"guard": 1}), {"type": "skill", "skill": "orbit_blade", "focus": 1})
+	var cuts: Array = events(ob, "damage")
+	eq(cuts.size(), 2, "Orbit Blade perfect cuts twice")
+	eq(cuts[0].amount, floori(10 * CCBalance.ACTIONS.orbit_blade.mult), "Orbit Blade damage comes from ATK")
+	check(CCBalance.gem_fits("orbit_blade", "melee") and CCBalance.gem_fits("orbit_blade", "heavy") and not CCBalance.gem_fits("orbit_blade", "bow"), "Orbit Blade needs a blade or a heavy weapon")
 
 	# Deploy Drone: ศัตรูป้องกันไม่ได้, ไม่ตีตรง ๆ, Perfect = 5 ตา
 	# มอนสเตอร์แค่ Guard → apply_action เดินต่อจนถึงต้นตาถัดไปของฮีโร่ = โดรนยิงนัดแรกไปแล้วใน state ที่ได้
@@ -351,7 +358,7 @@ func _ai() -> void:
 
 func _jobs() -> void:
 	section("jobs (T-058)")
-	eq(GameData.JOBS.keys(), ["Vanguard", "Marksman", "Engineer", "Psion", "Infiltrator", "Onyx"], "6 sci-fi jobs")
+	eq(GameData.JOBS.keys(), ["Vanguard", "Marksman", "Engineer", "Psion", "Infiltrator", "Onyx", "Argent"], "7 sci-fi jobs")
 	var ok := true
 	for j in GameData.JOBS:
 		var d: Dictionary = GameData.JOBS[j]

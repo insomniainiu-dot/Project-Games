@@ -362,6 +362,11 @@ static func _captain(s: Dictionary, rng: RandomNumberGenerator, target: String) 
 				foe.shield = 0
 			h.energy = mini(h.max_energy, h.energy + 2)
 			_hit(s, FOE, "cannon", gun * 1.9, "hull", false, true)
+		"Argent": # ขาไปตัดชิ้นส่วนที่เล็ง ขากลับตัดตัวยาน ทั้งสองครั้งอ้อมโล่
+			if target != "hull":
+				_hit(s, FOE, "cannon", gun * 1.3, target, false, true)
+			if s.result == "":
+				_hit(s, FOE, "cannon", gun * (1.3 if target != "hull" else 2.4), "hull", false, true)
 		_:
 			var gold := 15 + 10 * int(enemy(s).zone)
 			s.stolen += gold

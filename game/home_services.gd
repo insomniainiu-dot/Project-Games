@@ -30,6 +30,9 @@ const TALK := {
 	"Onyx": ["Overload Shot stuns when all three checks pass. They lose a turn. You don't.",
 		"Rifles and pistols check SPD, not ATK. Travel light and more of your shots land.",
 		"In a ship fight, break the engines first. They can't evade, and you can always leave."],
+	"Argent": ["Orbit Blade runs on TEC, but it cuts with ATK. Pass all three checks and it comes back for a second cut.",
+		"The ring steers the blade. Give it a plain blade or a heavy one, it won't carry a rifle.",
+		"My armor is thin. I Guard when I run low on Focus, then finish it on the next turn."],
 }
 
 var _state: GameState
