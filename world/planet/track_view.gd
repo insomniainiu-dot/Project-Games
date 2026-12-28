@@ -6,19 +6,25 @@ const DOT_GAP := 0.55
 const COLORS := {"": Color(0.93, 0.9, 0.82), "ship": Color(0.45, 0.8, 1.0), "giver": Color(1.0, 0.8, 0.35), "s": Color(0.62, 0.9, 0.6), "c": Color(0.95, 0.62, 0.35), "den": Color(1.0, 0.4, 0.36)}
 
 var _track: PlanetTrack
+var _board := {} # ช่องที่ด่านแถววาดเอง (stage_tiles.gd)
+var _tiles: StageTiles
 var _rings: Array[MeshInstance3D] = []
 
 
-func build(track: PlanetTrack) -> void:
+func build(track: PlanetTrack, place := "", tiles: StageTiles = null) -> void:
 	_track = track
+	_tiles = tiles
+	if place != "":
+		_board = PlanetBoard.BOARDS[place].tiles
 	var discs: Array = []
 	var dots: Array = []
 	for i in track.cells.size():
 		var c: Dictionary = track.cells[i]
 		var kind: String = c.spot.get_slice(".", 0)
-		discs.append([c.pos, COLORS[kind]])
+		if not _board.has(i):
+			discs.append([c.pos, COLORS[kind]])
 		for n: int in c.links:
-			if n < i:
+			if n < i or (_board.has(i) and _board.has(n)):
 				continue
 			var line := track.path(i, n)
 			var total := SpaceLanes.length(line)
@@ -60,11 +66,16 @@ func _mat(size: float, solid: float) -> ShaderMaterial:
 
 
 ## วงทองที่ช่องซึ่งแต้มนี้พาไปหยุดได้ ([] = เอาออก)
-func aim_at(cells: Array) -> void:
+## here = ช่องที่ยืน · way = ช่องที่อาจเดินผ่าน (ใช้ในด่านแถว)
+func aim_at(cells: Array, here := -1, way: Array = []) -> void:
+	if _tiles != null:
+		_tiles.aim(here, way, cells)
 	for r in _rings:
 		r.queue_free()
 	_rings.clear()
 	for n: int in cells:
+		if _board.has(n):
+			continue
 		var r := MeshInstance3D.new()
 		r.mesh = _plane(2.1)
 		r.material_override = _mat(2.1, 2.0)
