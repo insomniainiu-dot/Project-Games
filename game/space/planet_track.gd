@@ -3,7 +3,7 @@ extends RefCounted
 ## ช่องเดินของดาว 1 ดวง (logic ล้วน): ทอยเต๋าแล้วเดินตามช่องพวกนี้ ผ่านยาน คนให้เคส จุดเป้าหมาย ลัง และรังทุกจุด
 ##   var t := PlanetTrack.new();  t.build(map)      -> เหมือนเดิมทุกครั้ง
 ##   t.cells[i] = {"pos": Vector2, "spot": "giver.flats" / "s.flats.0" / "c.flats.1" / "den.flats" / "ship" / "", "area", "links": [ช่องข้างเคียง]}
-## การทอยและเดิน: planet_trip.gd · เหตุการณ์ของช่องว่าง: planet_events.gd · ภาพ: world/planet/track_view.gd
+## การทอยและเดิน: planet_trip.gd · เหตุการณ์ของช่องว่าง: planet_events.gd · ภาพ: world/planet/stage_tiles.gd
 
 const JOIN := 2.2 # ช่องที่ใกล้กันกว่านี้ใช้ช่องเดียวกัน (กลายเป็นทางแยก)
 const FRONT := {"giver": Vector2(1.0, 0.85), "s": Vector2(1.0, 0.85), "c": Vector2(0, 1.0), "den": Vector2(0, 1.6)} # ช่องอยู่ตรงไหนของสิ่งนั้น (เยื้องข้าง คนไม่ยืนซ้อนกัน)
@@ -12,6 +12,8 @@ var map: PlanetMap
 var cells: Array[Dictionary] = []
 var spots := {} # ชื่อจุด -> เลขช่อง
 var _paths := {} # Vector2i(ช่อง, ช่อง) -> เส้นที่เดินระหว่างสองช่อง
+var boards := {} # พื้นที่ -> ผังแถว (PlanetBoard)
+var roads: Array[Dictionary] = [] # ถนนระหว่างพื้นที่ {"line", "from", "to", "tips", "run"}
 
 
 func build(layout: PlanetMap) -> void:

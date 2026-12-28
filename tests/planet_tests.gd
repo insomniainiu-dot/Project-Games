@@ -104,7 +104,39 @@ func _map(id: String) -> void:
 	var open := 0
 	for v in m.field:
 		open += 1 if v < -0.35 else 0
-	check(open > 4000, "%s: %d square metres to walk on" % [id, open])
+	# ด่านแถว: เดินตามช่องอย่างเดียว พื้นที่จึงเล็กกว่าดาวแบบเดินอิสระเดิม
+	check(open > 1200, "%s: %d square metres to walk on" % [id, open])
+	_land(id, m, track)
+
+
+## ผิวพื้นที่ commit ไว้ต้องตรงกับผังและสูตรปัจจุบัน (ไม่ตรง: รัน tools/bake_land.gd) และช่องต้องไม่ถูกพื้นบัง
+func _land(id: String, m: PlanetMap, track: PlanetTrack) -> void:
+	var g := PlanetGround.new()
+	g.map = m
+	g.track = track
+	g.lay_out(PlanetLook.MOODS[id].has("sea"))
+	var l := g.land
+	check(track.boards.size() == m.spots.size() and g.areas.size() == m.spots.size(), "%s: every area is a stage" % id)
+	var d: Resource = load(PlanetLand.file(id))
+	var same: bool = d.get_meta("stamp") == l.stamp(track)
+	check(same, "%s: the baked land matches the layout (run tools/bake_land.gd)" % id)
+	if same:
+		var img := Image.create_from_data(d.get_meta("size").x, d.get_meta("size").y, false, Image.FORMAT_RGH, d.get_meta("tall"))
+		var off := 0
+		for i in 600:
+			var x := (i * 7919) % img.get_width()
+			var y := (i * 104729) % img.get_height()
+			var p := l.box.position + Vector2(x, y) / PlanetLand.RES
+			off += 1 if absf(img.get_pixel(x, y).r - l.at(p.x, p.y)) > 0.35 else 0
+		check(off < 12, "%s: the baked land matches the formula (%d of 600 off, run tools/bake_land.gd)" % [id, off])
+	for i in track.cells.size():
+		var p: Vector2 = track.cells[i].pos / PlanetBoard.SCALE
+		var y := l.floor_y(p.x, p.y)
+		for k in range(1, 20): # ไล่ไปหากล้องตามเส้นสายตา 25 องศา
+			if l.at(p.x, p.y + k) > y + 0.4 + k * tan(deg_to_rad(StageCamera.PITCH)):
+				check(false, "%s: the ground hides tile %d" % [id, i])
+				break
+	g.free()
 
 
 func _cases() -> void:

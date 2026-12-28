@@ -70,7 +70,7 @@ func _walk(steps: int) -> Dictionary:
 	var from := -1
 	while steps > 0:
 		_count.text = str(steps)
-		ground.track_view.aim_at(track.ends(node, from, steps), node, track.through(node, from, steps))
+		ground.tiles.aim(node, track.through(node, from, steps), track.ends(node, from, steps))
 		var ways := track.onward(node, from)
 		var next: int = ways[0]
 		var stop_here: bool = from != -1 and _land_on.worth(_land_on.here())
@@ -97,7 +97,7 @@ func _walk(steps: int) -> Dictionary:
 
 func _clear() -> void:
 	_count.text = ""
-	_land_on.ground.track_view.aim_at([])
+	_land_on.ground.tiles.aim(-1, [], [])
 	_land_on.ground.hero.move("walk", false)
 
 

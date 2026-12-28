@@ -67,7 +67,7 @@ func _build() -> void:
 	ground = PlanetGround.new()
 	_show(ground, (PlanetData.PLANETS[planet].name as String).to_upper())
 	ground.build(map, _p.job, _ship.look(), track)
-	ground.places["ship"] = _spot(map.ship, map.ship + Vector2(0.4, 2.5), 3.2, 3.4)
+	ground.places["ship"] = _spot(map.start, map.start, 1.2, 1.6)
 	for a: String in PlanetData.areas(planet):
 		var s: Dictionary = map.spots[a]
 		var c := PlanetData.case_data(_case(a))
@@ -113,7 +113,7 @@ func _add_roamer(area: String, i: int) -> void:
 		return
 	var cell: int = free[_rng.randi_range(0, free.size() - 1)]
 	var kinds: Array = PlanetData.PLANETS[planet].foes
-	var f := ground.add_foe(kinds[_rng.randi_range(0, kinds.size() - 1)], area, cell, track.cells[cell].pos + ground.foe_off(track.cells[cell].pos))
+	var f := ground.add_foe(kinds[_rng.randi_range(0, kinds.size() - 1)], area, cell, track.cells[cell].pos + PlanetGround.FOE_OFF)
 	f["key"] = _foe_key(area, i)
 
 
@@ -158,7 +158,7 @@ func _set_case(area: String) -> void:
 				who.weak = true
 				_objs["who." + area] = who
 				ground.places["who." + area] = _spot(s.s2, s.s2 + Vector2(0, 0.95), 1.5, 1.9)
-				ground.add_foe(d.guard, area, track.spots["s.%s.2" % area], track.cells[track.spots["s.%s.2" % area]].pos + Vector2(0, -0.08) if PlanetBoard.has(id) else s.s2 + Vector2(1.7, 0.7), 0) # ด่านแถว: ยืนบนช่องเลย
+				ground.add_foe(d.guard, area, track.spots["s.%s.2" % area], track.cells[track.spots["s.%s.2" % area]].pos + Vector2(0, -0.08), 0) # ยืนบนช่องเลย
 
 
 func _add_obj(area: String, i: int, kind: String) -> void:
@@ -411,7 +411,7 @@ func _process(delta: float) -> void:
 	if ground == null or _mini == null or ground.hero == null:
 		return
 	ground.live(delta)
-	if ground.tiles != null and not _busy:
+	if not _busy:
 		ground.tiles.show_kinds(_tile_kinds())
 	_mini.queue_redraw()
 	_arrows.queue_redraw()
@@ -518,7 +518,7 @@ func _event() -> void:
 		"ambush":
 			var kinds: Array = PlanetData.PLANETS[planet].foes
 			var area: String = track.cells[trip.node].area
-			var f := ground.add_foe(kinds[_rng.randi_range(0, kinds.size() - 1)], area if area != "" else _home, trip.node, track.cells[trip.node].pos + ground.foe_off(track.cells[trip.node].pos))
+			var f := ground.add_foe(kinds[_rng.randi_range(0, kinds.size() - 1)], area if area != "" else _home, trip.node, track.cells[trip.node].pos + PlanetGround.FOE_OFF)
 			await _battle(f)
 			if ground.foes.has(f): # หนีหรือแพ้: ตัวที่ซุ่มอยู่หายไป
 				ground.remove_foe(f)
