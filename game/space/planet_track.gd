@@ -29,6 +29,7 @@ func build(layout: PlanetMap) -> void:
 	_join(0, spots["giver." + str(map._data.home)])
 	for l: Array in map._data.links:
 		_join(_closest(rings[l[0]], map._data.areas[l[1]].at), _closest(rings[l[1]], map._data.areas[l[0]].at))
+	PlanetBoard.apply(map, self) # พื้นที่ที่แปลงเป็นด่านแถวแล้ว: ย้ายตำแหน่งช่อง
 
 
 ## วงรอบพื้นที่ผ่านทุกจุด แล้วมีทางตัดผ่านคนให้เคสตรงกลาง · คืนช่องบนวง
@@ -150,6 +151,20 @@ func ends(cell: int, from: int, steps: int) -> Array:
 	var out := {}
 	for k: Vector2i in now:
 		out[k.x] = true
+	return out.keys()
+
+
+## ช่องที่อาจเดินผ่านเมื่อเดินครบ steps (รวมช่องที่หยุด)
+func through(cell: int, from: int, steps: int) -> Array:
+	var now := {Vector2i(cell, from): true}
+	var out := {}
+	for i in steps:
+		var next := {}
+		for k: Vector2i in now:
+			for n: int in onward(k.x, k.y):
+				next[Vector2i(n, k.x)] = true
+				out[n] = true
+		now = next
 	return out.keys()
 
 

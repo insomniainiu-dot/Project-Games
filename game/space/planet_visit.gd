@@ -95,7 +95,7 @@ func _foe_key(area: String, i: int) -> String:
 
 
 func _spot(at: Vector2, stand: Vector2, reach: float, tall: float) -> Dictionary:
-	return {"at": at, "stand": stand, "reach": reach, "pos": Vector3(at.x, tall, at.y)}
+	return {"at": at, "stand": stand, "reach": reach, "pos": Vector3(at.x, tall + ground.floor_at(at), at.y)}
 
 
 func _add_cache(area: String, i: int) -> void:
@@ -113,7 +113,7 @@ func _add_roamer(area: String, i: int) -> void:
 		return
 	var cell: int = free[_rng.randi_range(0, free.size() - 1)]
 	var kinds: Array = PlanetData.PLANETS[planet].foes
-	var f := ground.add_foe(kinds[_rng.randi_range(0, kinds.size() - 1)], area, cell, track.cells[cell].pos + PlanetGround.FOE_OFF)
+	var f := ground.add_foe(kinds[_rng.randi_range(0, kinds.size() - 1)], area, cell, track.cells[cell].pos + ground.foe_off(track.cells[cell].pos))
 	f["key"] = _foe_key(area, i)
 
 
@@ -158,7 +158,7 @@ func _set_case(area: String) -> void:
 				who.weak = true
 				_objs["who." + area] = who
 				ground.places["who." + area] = _spot(s.s2, s.s2 + Vector2(0, 0.95), 1.5, 1.9)
-				ground.add_foe(d.guard, area, track.spots["s.%s.2" % area], s.s2 + Vector2(1.7, 0.7), 0)
+				ground.add_foe(d.guard, area, track.spots["s.%s.2" % area], track.cells[track.spots["s.%s.2" % area]].pos + Vector2(0, -0.08) if PlanetBoard.has(id) else s.s2 + Vector2(1.7, 0.7), 0) # ด่านแถว: ยืนบนช่องเลย
 
 
 func _add_obj(area: String, i: int, kind: String) -> void:
@@ -278,7 +278,7 @@ func _draw_arrows() -> void:
 		if not near.has(t.case) or far[t.cell] < far[near[t.case]]:
 			near[t.case] = t.cell
 	for t: Dictionary in _targets():
-		var p := ground.camera.unproject_position(Vector3(t.at.x, 1.0, t.at.y)) / Vector2(_view.size) * size
+		var p := ground.camera.unproject_position(Vector3(t.at.x, 1.0 + ground.floor_at(t.at), t.at.y)) / Vector2(_view.size) * size
 		var tex := _icon(t.icon)
 		if Rect2(Vector2.ZERO, size).grow(-24).has_point(p):
 			if t.icon == "skull": # ศัตรูเป้าหมาย: ป้ายเหนือหัว
@@ -411,6 +411,8 @@ func _process(delta: float) -> void:
 	if ground == null or _mini == null or ground.hero == null:
 		return
 	ground.live(delta)
+	if ground.tiles != null and not _busy:
+		ground.tiles.show_kinds(_tile_kinds())
 	_mini.queue_redraw()
 	_arrows.queue_redraw()
 	var a := map.area_at(ground.at())
@@ -449,6 +451,17 @@ func at_cell(cell: int) -> String:
 	return ""
 
 
+## ลายของช่องในด่านแถว: ศัตรู = fight, คน/เป้าหมาย = event, ลังที่ยังไม่เปิด = loot, ที่เหลือ plain
+func _tile_kinds() -> Dictionary:
+	var out := {}
+	for id: String in ground.places:
+		if id != "ship":
+			out[cell_of(id)] = "loot" if id.begins_with("cache.") else "event"
+	for f in ground.foes:
+		out[f.cell] = "fight"
+	return out
+
+
 ## จุดนี้มีอะไรให้ทำตอนนี้ไหม (ผ่านแล้วถามว่าจะแวะ)
 func worth(id: String) -> bool:
 	if id.begins_with("giver."):
@@ -482,7 +495,7 @@ func ahead(next: int, from: int) -> Dictionary:
 
 
 func on_screen(p: Vector2, y: float) -> Vector2:
-	return ground.camera.unproject_position(Vector3(p.x, y, p.y)) / Vector2(_view.size) * _screen.size
+	return ground.camera.unproject_position(Vector3(p.x, y + ground.floor_at(p), p.y)) / Vector2(_view.size) * _screen.size
 
 
 ## จบแต้มที่ช่องนี้ (chose = เลือกแวะเอง) เครื่องของเคส repair ไม่เปิดเองเมื่อแค่บังเอิญหยุด
@@ -505,7 +518,7 @@ func _event() -> void:
 		"ambush":
 			var kinds: Array = PlanetData.PLANETS[planet].foes
 			var area: String = track.cells[trip.node].area
-			var f := ground.add_foe(kinds[_rng.randi_range(0, kinds.size() - 1)], area if area != "" else _home, trip.node, track.cells[trip.node].pos + PlanetGround.FOE_OFF)
+			var f := ground.add_foe(kinds[_rng.randi_range(0, kinds.size() - 1)], area if area != "" else _home, trip.node, track.cells[trip.node].pos + ground.foe_off(track.cells[trip.node].pos))
 			await _battle(f)
 			if ground.foes.has(f): # หนีหรือแพ้: ตัวที่ซุ่มอยู่หายไป
 				ground.remove_foe(f)

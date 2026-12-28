@@ -70,13 +70,15 @@ func _walk(steps: int) -> Dictionary:
 	var from := -1
 	while steps > 0:
 		_count.text = str(steps)
-		ground.track_view.aim_at(track.ends(node, from, steps))
+		ground.track_view.aim_at(track.ends(node, from, steps), node, track.through(node, from, steps))
 		var ways := track.onward(node, from)
 		var next: int = ways[0]
 		var stop_here: bool = from != -1 and _land_on.worth(_land_on.here())
 		if ways.size() > 1 or stop_here:
 			ground.hero.move("walk", false)
+			ground.look_over(track.ends(node, from, steps).map(func(c: int) -> Vector2: return track.cells[c].pos))
 			next = await _ask_way(ways, stop_here)
+			ground.look_over([])
 			if next == STOP:
 				_clear()
 				return {"stopped": true, "fought": false}
