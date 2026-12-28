@@ -14,6 +14,7 @@ func _init() -> void:
 	_save()
 	_wreck()
 	_map()
+	_lanes()
 	print("\nSpace tests: %d passed, %d failed" % [_passed, _failed])
 	quit(1 if _failed > 0 else 0)
 
@@ -316,3 +317,74 @@ func _map() -> void:
 			m.steer(Vector2.RIGHT, true, false, 0.05)
 		check(m.pos().x <= SpaceData.HALF.x, "the map has an edge")
 		m.queue_free()
+
+
+func _lanes() -> void:
+	print("- dice lanes")
+	var all := SpaceLanes.nodes()
+	check(all.size() > 50, "the lanes have enough stops (%d)" % all.size())
+	var ok := {"links": true, "gap": true, "clear": true, "edge": true, "ends": true, "paths": true}
+	for i in all.size():
+		ok.links = ok.links and all[i].links.size() >= 2
+		ok.edge = ok.edge and absf(all[i].pos.x) < SpaceData.HALF.x and absf(all[i].pos.y) < SpaceData.HALF.y
+		for j in i:
+			ok.gap = ok.gap and all[i].pos.distance_to(all[j].pos) > 1.9
+		for n: int in all[i].links:
+			ok.links = ok.links and all[n].links.has(i)
+			var line := SpaceLanes.path(i, n)
+			ok.paths = ok.paths and line[0].distance_to(all[i].pos) < 0.05 and line[-1].distance_to(all[n].pos) < 0.05
+		if all[i].place == "":
+			for id: String in SpaceData.PLACES:
+				ok.clear = ok.clear and all[i].pos.distance_to(SpaceData.PLACES[id].pos) > SpaceData.PLACES[id].size * 0.5 + 0.9
+	check(ok.links, "every stop has a way in and out, both ways")
+	check(ok.gap, "stops don't sit on top of each other")
+	check(ok.clear, "stops aren't hidden behind planets")
+	check(ok.edge, "stops are on the map")
+	check(ok.paths, "the drawn line joins its two stops")
+	for id: String in SpaceData.PLACES:
+		var at := SpaceLanes.place_node(id)
+		check(all[at].place == id and SpaceLanes.nearest(all[at].pos) == at, "%s has a dock" % id)
+		check(SpaceLanes.steps_to(SpaceLanes.place_node("ashara"), id) >= 0, "%s can be reached from home" % id)
+		check(SpaceLanes.dock(id).distance_to(SpaceData.PLACES[id].pos) < SpaceData.PLACES[id].size * 0.5 + StarMap.DOCK_RANGE, "%s: you can also dock by hand there" % id)
+		for n: int in all[at].links:
+			var to := SpaceLanes.ahead(at, n)
+			check(to.place != id and to.steps >= 2 and SpaceLanes.steps_to(at, to.place) <= to.steps, "%s: the sign to %s is right" % [id, to.place])
+	for steps in range(1, 13):
+		var stops := SpaceLanes.ends(0, -1, steps)
+		ok.ends = ok.ends and not stops.is_empty()
+	check(ok.ends, "every roll has a place to stop")
+	check(SpaceLanes.ends(0, -1, 1).size() == all[0].links.size(), "one step reaches the next stops only")
+	for kind: String in LaneEvents.KINDS:
+		check(_icon(LaneEvents.KINDS[kind].icon) and LaneEvents.KINDS[kind].weight.size() == 3, "event %s has an icon and a weight per zone" % kind)
+	for zone in [1, 2, 3]:
+		var seen := {}
+		var last := ""
+		var repeat := false
+		for i in 400:
+			var kind := LaneEvents.pick(zone, last, (i * 37 % 400) / 400.0)
+			repeat = repeat or kind == last
+			seen[kind] = true
+			last = kind
+		check(seen.size() == LaneEvents.KINDS.size() and not repeat, "zone %d: every event can come up, never twice in a row" % zone)
+	var s := ShipState.new()
+	check(s.travel == "", "a new ship asks how to travel")
+	s.travel = "dice"
+	var t := ShipState.new()
+	t.from_dict(s.to_dict())
+	check(t.travel == "dice", "the way to travel is saved")
+	var old := s.to_dict()
+	old.erase("travel")
+	t.from_dict(old)
+	check(t.travel == "", "an older save asks again")
+	s.pos = SpaceLanes.dock("anvil")
+	var m := StarMap.new()
+	root.add_child(m)
+	m.build(s, 4)
+	m.set_lanes(true)
+	var shown := false
+	for f in m.foes:
+		shown = shown or f.node.visible
+	check(m.on_lanes() and not shown, "patrols are hidden on the lanes")
+	m.set_lanes(false)
+	check(not m.on_lanes() and m.foes[0].node.visible, "and come back when you fly yourself")
+	m.queue_free()

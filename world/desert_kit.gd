@@ -544,7 +544,7 @@ func _stone_mat(color: Color, block: float) -> ShaderMaterial:
 	return m
 
 
-func _build_post_fx() -> void:
+func _build_post_fx(vignette := 0.8) -> void:
 	var layer := CanvasLayer.new()
 	layer.layer = 0
 	_into.add_child(layer)
@@ -555,7 +555,7 @@ func _build_post_fx() -> void:
 	m.shader = _shader(SceneLighting.POST_FX_SHADER)
 	m.set_shader_parameter("shadow_tint", mood.shadow_tint)
 	m.set_shader_parameter("light_tint", mood.light_tint)
-	m.set_shader_parameter("vignette", 0.8)
+	m.set_shader_parameter("vignette", vignette)
 	m.set_shader_parameter("punch", 0.55)
 	rect.material = m
 	layer.add_child(rect)

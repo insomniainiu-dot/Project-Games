@@ -339,6 +339,37 @@ const MONSTERS := {
 		"hp": 70, "atk": 17, "def": 10, "mag": 2, "spd": 8, "exp": 80, "gold": 150,
 		"cc_actions": {"attack": 3, "heavy_blow": 1, "guard": 1}, "cc_defense": {"block": 2, "counter": 2}, "unique_chance": 1.0, "gear_chance": 1.0,
 	},
+	# ---- ศัตรูบนดาวที่เดินสำรวจได้ (PlanetData) ภาพชุดเดียวกับด่านทะเลทราย ย้อมสีตามดาว · ปรับตามเลเวลตอนสู้ (PlanetData.fight_scale)
+	"Rime Stalker": {
+		"sprite": "res://monsters/desert/dust_stalker.png", "frames": 4, "feet": 8, "scale": 1.0, "tint": Color(0.62, 0.95, 1.45),
+		"hp": 26, "atk": 9, "def": 4, "mag": 2, "spd": 9, "exp": 18, "gold": 22,
+		"cc_actions": {"attack": 1}, "cc_defense": {"dodge": 2, "counter": 1},
+	},
+	"Frozen Trooper": {
+		"sprite": "res://monsters/desert/ash_trooper.png", "frames": 4, "feet": 5, "scale": 1.0, "tint": Color(0.7, 0.95, 1.4),
+		"hp": 28, "atk": 9, "def": 6, "mag": 2, "spd": 4, "exp": 20, "gold": 28,
+		"cc_actions": {"attack": 3, "guard": 1}, "cc_defense": {"block": 3, "counter": 1},
+	},
+	"Glacier Bull": { # มินิบอส (ตัวคูณ MINI_BOSS_MULT ตอนสู้)
+		"sprite": "res://monsters/desert/rockhide_grazer.png", "frames": 4, "feet": 9, "scale": 1.12, "tint": Color(0.72, 1.0, 1.4),
+		"hp": 34, "atk": 9, "def": 4, "mag": 1, "spd": 5, "exp": 36, "gold": 60,
+		"cc_actions": {"attack": 3, "heavy_blow": 1}, "cc_defense": {"block": 2, "counter": 1},
+	},
+	"Gale Stalker": {
+		"sprite": "res://monsters/desert/dust_stalker.png", "frames": 4, "feet": 8, "scale": 1.0, "tint": Color(1.05, 0.75, 1.4),
+		"hp": 27, "atk": 9, "def": 4, "mag": 2, "spd": 10, "exp": 21, "gold": 26,
+		"cc_actions": {"attack": 1}, "cc_defense": {"dodge": 2, "counter": 1},
+	},
+	"Storm Raider": {
+		"sprite": "res://monsters/desert/dune_raider.png", "frames": 4, "feet": 5, "scale": 1.0, "tint": Color(0.72, 0.8, 1.35),
+		"hp": 28, "atk": 10, "def": 5, "mag": 3, "spd": 7, "exp": 23, "gold": 34,
+		"cc_actions": {"attack": 1}, "cc_defense": {"dodge": 2, "block": 1},
+	},
+	"Tempest Oracle": { # มินิบอส
+		"sprite": "res://monsters/desert/veiled_oracle.png", "frames": 4, "feet": 5, "scale": 1.1, "tint": Color(0.62, 0.85, 1.5),
+		"hp": 38, "atk": 9, "def": 5, "mag": 11, "spd": 7, "exp": 48, "gold": 90,
+		"cc_actions": {"attack": 2, "spell": 2}, "cc_defense": {"block": 2, "dodge": 1},
+	},
 	# ---- ศัตรูบนทางเดินในแผนที่ 1"ป่าทมิฬ" (ยังยืมสไปรต์เดิม ย้อมสีใหม่)
 	"Forest Bandit": {
 		"sprite": "res://monsters/goblin.png", "frames": 4, "scale": 1.0, "tint": Color(0.8, 0.7, 1.25),
