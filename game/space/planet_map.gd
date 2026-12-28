@@ -228,14 +228,14 @@ func _build_grid() -> void:
 
 func _open_cell(p: Vector2) -> Vector2i:
 	var c := _cell(p)
-	if not _grid.is_point_solid(c):
+	if not _grid.is_point_solid(c) and _clear(p, origin + Vector2(c)):
 		return c
 	var best := Vector2i(-1, -1)
 	for r in range(1, 5):
 		for y in range(-r, r + 1):
 			for x in range(-r, r + 1):
 				var q := c + Vector2i(x, y)
-				if _grid.is_in_boundsv(q) and not _grid.is_point_solid(q) and (best.x < 0 or (q - c).length_squared() < (best - c).length_squared()):
+				if _grid.is_in_boundsv(q) and not _grid.is_point_solid(q) and _clear(p, origin + Vector2(q)) and (best.x < 0 or (q - c).length_squared() < (best - c).length_squared()):
 					best = q
 		if best.x >= 0:
 			return best

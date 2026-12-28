@@ -1,8 +1,8 @@
 class_name PlanetVisit
 extends RoomVisit
-## ลงจากยานไปเดินสำรวจดาว: รับเคส ทำเป้าหมาย เปิดลัง สู้กับศัตรูที่เดินอยู่ แล้วกลับขึ้นยาน
+## ลงจากยานไปสำรวจดาวด้วยการทอยเต๋า: รับเคส ทำเป้าหมาย เปิดลัง สู้กับศัตรูที่ขวางช่อง แล้วกลับขึ้นยาน
 ##   var v := PlanetVisit.new();  root.add_child(v);  await v.run(state, dialogs, "palewick")
-## ฉากอยู่ที่ world/planet/planet_ground.gd · ผัง planet_map.gd · กติกาเคส planet_cases.gd · ตัวเลข planet_data.gd
+## ฉากอยู่ที่ world/planet/planet_ground.gd · ผัง planet_map.gd · ช่องเดิน planet_track.gd · ทอยและเดิน planet_trip.gd · กติกาเคส planet_cases.gd · ตัวเลข planet_data.gd
 
 const NEAR := 15.0 # เห็นป้ายของจุดใช้งานในระยะนี้ (เมตร)
 const MINI := 1.25 # แผนที่ย่อ: พิกเซลต่อเมตร
@@ -10,7 +10,11 @@ const MINI := 1.25 # แผนที่ย่อ: พิกเซลต่อเ
 var planet := ""
 var autosave := true # test ปิดไว้ ไม่ให้ทับเซฟจริง
 var map := PlanetMap.new()
+var track := PlanetTrack.new()
+var trip := PlanetTrip.new()
 var ground: PlanetGround
+var _last_event := ""
+var leaving := false # กำลังขึ้นยาน
 var _state: GameState
 var _ship: ShipState
 var _p: PlayerStats
@@ -59,10 +63,10 @@ func run(state: GameState, dialogs: Dialogs, id: String) -> void:
 # ================================================================ สร้างฉากและหน้าจอ
 func _build() -> void:
 	map.build(planet)
+	track.build(map)
 	ground = PlanetGround.new()
 	_show(ground, (PlanetData.PLANETS[planet].name as String).to_upper())
-	ground.build(map, _p.job, _ship.look())
-	ground.met.connect(_on_met)
+	ground.build(map, _p.job, _ship.look(), track)
 	ground.places["ship"] = _spot(map.ship, map.ship + Vector2(0.4, 2.5), 3.2, 3.4)
 	for a: String in PlanetData.areas(planet):
 		var s: Dictionary = map.spots[a]
@@ -70,7 +74,6 @@ func _build() -> void:
 		var giver := ground.person(c.face, s.giver)
 		giver.face(Vector2(0.3, 1))
 		ground.places["giver." + a] = _spot(s.giver, s.giver + Vector2(0, 0.95), 1.5, 1.9)
-		map._bump(s.giver, 0.35)
 		for i in PlanetData.CACHES:
 			_add_cache(a, i)
 		if a != _home:
@@ -100,19 +103,17 @@ func _add_cache(area: String, i: int) -> void:
 	var open := not _ship.can_do("%s.%s.c%d" % [planet, area, i], _state.day)
 	var id := "cache.%s.%d" % [area, i]
 	_objs[id] = ground.card("cache_open" if open else "cache", at)
-	map._bump(at, 0.4)
 	if not open:
 		ground.places[id] = _spot(at, at + Vector2(0, 0.85), 1.25, 1.2)
 
 
 func _add_roamer(area: String, i: int) -> void:
-	var d: Dictionary = PlanetData.areas(planet)[area]
-	var keep: Array[Vector2] = [map.spots[area].giver]
-	for f in ground.foes:
-		keep.append(f.home)
-	var at := map._free(d.at, 0.4, 0.85, keep, 7.0, _rng.randf() * TAU, d.r)
+	var free := range(track.cells.size()).filter(func(c: int) -> bool: return track.cells[c].area == area and track.cells[c].spot == "" and foe_at(c).is_empty())
+	if free.is_empty():
+		return
+	var cell: int = free[_rng.randi_range(0, free.size() - 1)]
 	var kinds: Array = PlanetData.PLANETS[planet].foes
-	var f := ground.add_foe(kinds[_rng.randi_range(0, kinds.size() - 1)], area, at)
+	var f := ground.add_foe(kinds[_rng.randi_range(0, kinds.size() - 1)], area, cell, track.cells[cell].pos + PlanetGround.FOE_OFF)
 	f["key"] = _foe_key(area, i)
 
 
@@ -146,10 +147,10 @@ func _set_case(area: String) -> void:
 		"hunt":
 			for i in (int(d.n) if on else 0):
 				if not got.has(i):
-					ground.add_foe(d.foe, area, s["s%d" % i], i)
+					ground.add_foe(d.foe, area, track.spots["s.%s.%d" % [area, i]], s["s%d" % i], i)
 		"boss":
 			if on:
-				ground.add_foe(d.foe, area, s.den, 0, true)
+				ground.add_foe(d.foe, area, track.spots["den." + area], s.den, 0)
 		"escort":
 			if on:
 				var who := ground.person(d.who_face, s.s2)
@@ -157,7 +158,7 @@ func _set_case(area: String) -> void:
 				who.weak = true
 				_objs["who." + area] = who
 				ground.places["who." + area] = _spot(s.s2, s.s2 + Vector2(0, 0.95), 1.5, 1.9)
-				ground.add_foe(d.guard, area, s.s2 + Vector2(1.7, 0.7), 0, true)
+				ground.add_foe(d.guard, area, track.spots["s.%s.2" % area], s.s2 + Vector2(1.7, 0.7), 0)
 
 
 func _add_obj(area: String, i: int, kind: String) -> void:
@@ -173,7 +174,7 @@ func _build_hud() -> void:
 	_keys.grow_horizontal = Control.GROW_DIRECTION_BOTH
 	_keys.grow_vertical = Control.GROW_DIRECTION_BEGIN
 	_keys.offset_bottom = -8
-	_keys.text = "WASD walk    Shift run    E use    Esc take off    Click the map to walk there"
+	_keys.text = "Space: roll    WASD: choose a way    E: use    Esc: take off"
 	var p := PanelContainer.new()
 	p.add_theme_stylebox_override("panel", UiKit.panel(8, 0.74))
 	p.position = Vector2(12, 38)
@@ -192,6 +193,8 @@ func _build_hud() -> void:
 	_tasks.add_theme_constant_override("separation", 5)
 	box.add_child(_tasks)
 	_build_mini()
+	add_child(trip)
+	trip.open(self)
 	_arrows = Control.new() # ลูกศรชี้เป้าหมาย
 	_arrows.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_arrows.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -235,7 +238,7 @@ func _refresh() -> void:
 
 
 # ---------------------------------------------------------------- เป้าหมายของเคสที่ทำอยู่
-## [{"at": Vector2, "icon": ชื่อไอคอน, "case": พื้นที่}]
+## [{"at": Vector2, "cell": เลขช่อง, "icon": ชื่อไอคอน, "case": พื้นที่}]
 func _targets() -> Array:
 	var out: Array = []
 	for a: String in PlanetData.areas(planet):
@@ -243,17 +246,17 @@ func _targets() -> Array:
 		var d := PlanetData.case_data(id)
 		match PlanetCases.status(_ship, id, _state.day):
 			"ready":
-				out.append({"at": map.spots[a].giver, "icon": "renown", "case": a})
+				out.append({"at": map.spots[a].giver, "cell": track.spots["giver." + a], "icon": "renown", "case": a})
 			"active":
 				var icon: String = PlanetData.KINDS[d.kind].icon
 				if d.kind in ["hunt", "boss"]:
 					for f in ground.foes:
 						if f.area == a and int(f.case) >= 0:
-							out.append({"at": f.at, "icon": icon, "case": a})
+							out.append({"at": f.at, "cell": f.cell, "icon": icon, "case": a})
 				else:
 					for k: String in ground.places:
 						if k.begins_with("obj.%s." % a) or k == "who." + a:
-							out.append({"at": ground.places[k].at, "icon": icon, "case": a})
+							out.append({"at": ground.places[k].at, "cell": cell_of(k), "icon": icon, "case": a})
 	return out
 
 
@@ -269,11 +272,11 @@ func _draw_arrows() -> void:
 		return
 	var size := _arrows.size
 	var c := size * 0.5
-	var me := ground.at()
-	var near := {} # เคส -> เป้าหมายที่ใกล้สุด: นอกจอชี้แค่จุดนั้น
+	var far := track.steps_from(trip.node)
+	var near := {} # เคส -> เป้าหมายที่ใกล้สุด (นับช่อง): นอกจอชี้แค่จุดนั้น
 	for t: Dictionary in _targets():
-		if not near.has(t.case) or me.distance_to(t.at) < me.distance_to(near[t.case]):
-			near[t.case] = t.at
+		if not near.has(t.case) or far[t.cell] < far[near[t.case]]:
+			near[t.case] = t.cell
 	for t: Dictionary in _targets():
 		var p := ground.camera.unproject_position(Vector3(t.at.x, 1.0, t.at.y)) / Vector2(_view.size) * size
 		var tex := _icon(t.icon)
@@ -281,20 +284,20 @@ func _draw_arrows() -> void:
 			if t.icon == "skull": # ศัตรูเป้าหมาย: ป้ายเหนือหัว
 				_arrows.draw_texture_rect(tex, Rect2(p + Vector2(-11, -118 + roundf(sin(Time.get_ticks_msec() * 0.005) * 3.0)), Vector2(22, 22)), false)
 			continue
-		if near[t.case] != t.at:
+		if near[t.case] != t.cell:
 			continue
 		var way := p - c
 		var k := minf((c.x - 30) / maxf(absf(way.x), 1.0), (c.y - 44) / maxf(absf(way.y), 1.0))
 		var at := (c + way * k).round()
-		for r in [_mini.get_rect().grow(20), Rect2(0, 0, 250, 40 + _tasks.get_parent_control().size.y + 26)]: # ไม่ทับแผนที่ย่อและการ์ด
+		for r in [_mini.get_rect().grow(20), Rect2(0, 0, 250, 40 + _tasks.get_parent_control().size.y + 26), Rect2(size.x - 150, size.y - 160, 150, 160)]: # ไม่ทับแผนที่ย่อ การ์ด และเต๋า
 			if (r as Rect2).has_point(at):
-				at.y = r.end.y
+				at.y = r.end.y if r.position.y < c.y else r.position.y
 		var dir := way.normalized()
 		var side := dir.orthogonal() * 6.0
 		_arrows.draw_circle(at, 15.0, Color(0.06, 0.05, 0.07, 0.75))
 		_arrows.draw_colored_polygon(PackedVector2Array([at + dir * 24.0, at + dir * 15.0 + side, at + dir * 15.0 - side]), UiKit.GOLD)
 		_arrows.draw_texture_rect(tex, Rect2(at - Vector2(10, 10), Vector2(20, 20)), false)
-		_arrows.draw_string(ThemeDB.fallback_font, at + Vector2(-16, 28), "%dm" % roundi(me.distance_to(t.at)), HORIZONTAL_ALIGNMENT_CENTER, 32, 11, UiKit.MUTED)
+		_arrows.draw_string(ThemeDB.fallback_font, at + Vector2(-16, 28), str(far[t.cell]), HORIZONTAL_ALIGNMENT_CENTER, 32, 11, UiKit.MUTED)
 
 
 # ---------------------------------------------------------------- แผนที่ย่อ
@@ -327,9 +330,6 @@ func _build_mini() -> void:
 	_mini.offset_bottom = 12 + size.y
 	_mini.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	_mini.draw.connect(_draw_mini)
-	_mini.gui_input.connect(func(e: InputEvent) -> void: # คลิก = เดินไปเอง
-		if e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_LEFT and not _busy:
-			ground.go((e.position - Vector2(4, 4)) / MINI - map.half))
 	_tip.attach(_mini, _mini_info)
 	add_child(_mini)
 
@@ -338,10 +338,10 @@ func _mini_info() -> Array:
 	var p := (_mini.get_local_mouse_position() - Vector2(4, 4)) / MINI - map.half
 	var a := map.area_at(p)
 	if a == "" or map.dist(p) > 0.0:
-		return ["Map", "Click to walk there."]
+		return ["Map", "Roll the dice to move along the dots."]
 	var d: Dictionary = PlanetData.areas(planet)[a]
 	var word: String = {"new": "waiting for you", "active": "in progress", "ready": "ready to hand in", "done": "closed"}[PlanetCases.status(_ship, _case(a), _state.day)]
-	return [d.name, "%s\nCase: %s (%s)" % [d.desc, d.case.title, word], "Click to walk there"]
+	return [d.name, "%s\nCase: %s (%s)" % [d.desc, d.case.title, word]]
 
 
 func _on_mini(p: Vector2) -> Vector2:
@@ -352,6 +352,8 @@ func _draw_mini() -> void:
 	_mini.draw_style_box(UiKit.panel(0, 0.72), Rect2(Vector2.ZERO, _mini.size))
 	_mini.draw_texture_rect(_mini_tex, Rect2(Vector2(4, 4), _mini.size - Vector2(8, 8)), false)
 	_mini.draw_texture_rect(_icon("ship"), Rect2(_on_mini(map.ship) - Vector2(8, 8), Vector2(16, 16)), false)
+	for i in track.cells.size(): # ช่องเดิน
+		_mini.draw_rect(Rect2(_on_mini(track.cells[i].pos) - Vector2(0.5, 0.5), Vector2.ONE), Color(0.1, 0.08, 0.1, 0.55))
 	for a: String in PlanetData.areas(planet):
 		var at := _on_mini(map.spots[a].giver)
 		match PlanetCases.status(_ship, _case(a), _state.day):
@@ -391,6 +393,8 @@ func _info(id: String) -> Array:
 
 
 func _place_marks(near: String) -> void:
+	if near == "":
+		near = here() if not _busy else ""
 	super(near)
 	var me := ground.at()
 	for id: String in _marks:
@@ -399,14 +403,18 @@ func _place_marks(near: String) -> void:
 
 
 func _process(delta: float) -> void:
-	super(delta)
+	if _room == null:
+		return
+	if not _fighting: # ฉากต่อสู้คืนค่านี้ตอนปิด: ฉากข้างหลังยังถูกบังอยู่
+		get_tree().root.disable_3d = true
+	_place_marks("")
 	if ground == null or _mini == null or ground.hero == null:
 		return
-	ground.live(delta, not _busy)
+	ground.live(delta)
 	_mini.queue_redraw()
 	_arrows.queue_redraw()
 	var a := map.area_at(ground.at())
-	if a != "" and a != _area and not _busy:
+	if a != "" and a != _area and not _fighting:
 		_area = a
 		_banner.text = PlanetData.areas(planet)[a].name
 		var tw := create_tween()
@@ -415,17 +423,176 @@ func _process(delta: float) -> void:
 		tw.tween_property(_banner, "modulate:a", 0.0, 0.7)
 
 
+# ================================================================ ช่องเดิน
+## จุดใช้งานนี้อยู่ช่องไหน
+func cell_of(id: String) -> int:
+	var q := id.split(".")
+	match q[0]:
+		"obj":
+			return track.spots["s.%s.%s" % [q[1], q[2]]]
+		"who":
+			return track.spots["s.%s.2" % q[1]]
+		"cache":
+			return track.spots["c.%s.%s" % [q[1], q[2]]]
+	return track.spots[id]
+
+
+## จุดใช้งานของช่องที่ยืนอยู่ ("" = ไม่มี)
+func here() -> String:
+	return at_cell(trip.node)
+
+
+func at_cell(cell: int) -> String:
+	for id: String in ground.places:
+		if cell_of(id) == cell:
+			return id
+	return ""
+
+
+## จุดนี้มีอะไรให้ทำตอนนี้ไหม (ผ่านแล้วถามว่าจะแวะ)
+func worth(id: String) -> bool:
+	if id.begins_with("giver."):
+		return PlanetCases.status(_ship, _case(id.trim_prefix("giver.")), _state.day) in ["new", "ready"]
+	return id != ""
+
+
+func foe_at(cell: int) -> Dictionary:
+	for f in ground.foes:
+		if f.cell == cell:
+			return f
+	return {}
+
+
+## สิ่งแรกที่น่าสนใจเมื่อออกจาก from ไปทาง next และต้องเดินกี่ช่อง: เป้าหมายของเคสก่อน แล้วค่อยเป็นจุดอื่น
+func ahead(next: int, from: int) -> Dictionary:
+	var far := track.steps_from(next, from)
+	var best := {"icon": "travel", "name": "open ground", "steps": 0}
+	for t: Dictionary in _targets():
+		if far.has(t.cell) and (best.steps == 0 or far[t.cell] + 1 < best.steps):
+			var foe := foe_at(t.cell)
+			var spot := at_cell(t.cell)
+			best = {"icon": t.icon, "name": foe.id if not foe.is_empty() else str(_info(spot)[1]), "steps": far[t.cell] + 1}
+	if best.steps > 0:
+		return best
+	for id: String in ground.places:
+		var c := cell_of(id)
+		if worth(id) and far.has(c) and (best.steps == 0 or far[c] + 1 < best.steps):
+			best = {"icon": _info(id)[0], "name": _info(id)[1], "steps": far[c] + 1}
+	return best
+
+
+func on_screen(p: Vector2, y: float) -> Vector2:
+	return ground.camera.unproject_position(Vector3(p.x, y, p.y)) / Vector2(_view.size) * _screen.size
+
+
+## จบแต้มที่ช่องนี้ (chose = เลือกแวะเอง) เครื่องของเคส repair ไม่เปิดเองเมื่อแค่บังเอิญหยุด
+func land(chose: bool) -> void:
+	var id := here()
+	if id == "":
+		if track.cells[trip.node].spot == "":
+			await _event()
+		return
+	var machine: bool = id.begins_with("obj.") and PlanetData.case_data(_case(id.get_slice(".", 1))).kind == "repair"
+	if chose or (worth(id) and id != "ship" and not machine):
+		await _do(id)
+
+
+func _event() -> void:
+	_last_event = PlanetEvents.pick(_last_event, _rng.randf())
+	var kind := _last_event
+	await trip.reveal(kind)
+	match kind:
+		"ambush":
+			var kinds: Array = PlanetData.PLANETS[planet].foes
+			var area: String = track.cells[trip.node].area
+			var f := ground.add_foe(kinds[_rng.randi_range(0, kinds.size() - 1)], area if area != "" else _home, trip.node, track.cells[trip.node].pos + PlanetGround.FOE_OFF)
+			await _battle(f)
+			if ground.foes.has(f): # หนีหรือแพ้: ตัวที่ซุ่มอยู่หายไป
+				ground.remove_foe(f)
+		"medic":
+			var price := PlanetEvents.MEDIC_PRICE
+			var heal := roundi(_p.max_hp() * PlanetEvents.MEDIC_HEAL)
+			if _p.hp >= _p.max_hp() or _p.gold < price:
+				await _dialogs.message("FIELD MEDIC\n\"%s\"" % ("You look fine to me. Keep it that way." if _p.hp >= _p.max_hp() else "%d Gold and I'll patch you up. No? Next time, then." % price))
+			elif await _dialogs.choose("FIELD MEDIC\n\"Sit down before you fall down.\"\nYou have %d Gold." % _p.gold, ["Heal %d HP  (%d Gold)" % [heal, price], "Walk on"]) == 0:
+				_p.gold -= price
+				_toast("+%d HP" % _p.heal(heal))
+		_:
+			_toast(PlanetEvents.apply(kind, planet, _p, _ship, _rng))
+	_refresh()
+
+
+## จบตา: ศัตรูที่เดินอยู่ขยับ 1 ช่อง ตัวที่เห็นผู้เล่นเดินเข้าหา ถึงตัวเมื่อไรได้สู้
+func foes_turn() -> void:
+	var far := track.steps_from(trip.node)
+	for f: Dictionary in ground.foes.duplicate():
+		if int(f.case) >= 0:
+			continue
+		if f.calm > 0:
+			f.calm -= 1
+			continue
+		var next: int = f.cell
+		if far[f.cell] <= PlanetData.HUNT:
+			next = track.toward(f.cell, trip.node)
+		elif _rng.randf() < 0.5:
+			var ways: Array = track.cells[f.cell].links.filter(func(c: int) -> bool: return track.cells[c].area == f.area)
+			if not ways.is_empty():
+				next = ways[_rng.randi_range(0, ways.size() - 1)]
+		if next == f.cell or next == track.spots.ship or not foe_at(next).is_empty(): # ที่ยานปลอดภัย
+			continue
+		ground.move_foe(f, next, track.path(f.cell, next))
+		if next == trip.node:
+			await get_tree().create_timer(0.55).timeout
+			await _battle(f)
+			return
+
+
+func _clicked(id: String) -> void:
+	if _busy:
+		return
+	if here() == id:
+		_use(id)
+	else:
+		_toast("%s: %d steps" % [_info(id)[1], track.steps_from(trip.node)[cell_of(id)]])
+
+
+func _unhandled_input(event: InputEvent) -> void:
+	if _busy or _room == null:
+		return
+	var k := event as InputEventKey
+	if event.is_action_pressed("ui_cancel"):
+		get_viewport().set_input_as_handled()
+		_use("ship")
+	elif k != null and k.pressed and not k.echo and k.physical_keycode in [KEY_E, KEY_ENTER, KEY_SPACE]:
+		get_viewport().set_input_as_handled() # ไม่ให้ Space ไปทอยเต๋าข้างหลัง
+		if k.physical_keycode == KEY_SPACE:
+			trip.roll()
+		elif here() != "":
+			_use(here())
+
+
 # ================================================================ ใช้งาน
 func _use(id: String) -> void:
 	if _busy:
 		return
 	_begin()
+	if id == "ship":
+		if await _use_ship():
+			leaving = true
+			closed.emit()
+			return
+	else:
+		await _do(id)
+	await _end()
+
+
+func _do(id: String) -> void:
 	var q := id.split(".")
 	match q[0]:
 		"ship":
 			if await _use_ship():
+				leaving = true
 				closed.emit()
-				return
 		"giver":
 			await _use_giver(q[1])
 		"cache":
@@ -434,7 +601,6 @@ func _use(id: String) -> void:
 			await _use_who(q[1])
 		"obj":
 			await _use_obj(q[1], int(q[2]))
-	await _end()
 
 
 func _begin() -> void:
@@ -456,11 +622,12 @@ func _end() -> void:
 ## คืน true = ขึ้นบิน
 func _use_ship() -> bool:
 	var key := planet + ".rest"
-	var can := _ship.can_do(key, _state.day)
+	var near: bool = trip.node == int(track.spots.ship)
+	var can: bool = near and _ship.can_do(key, _state.day)
 	var opts := ["Take off", "Stay here"]
 	if can and _p.hp < _p.max_hp():
 		opts.insert(1, "Rest in the cabin  (+%d%% HP, once a day)" % roundi(PlanetData.REST_HEAL * 100))
-	var text := "Your ship\nThe engines are still warm."
+	var text := "Your ship\nThe engines are still warm." if near else "Call your ship\nIt can pick you up from here."
 	if ground.follower != null:
 		text += "\n(If you take off now, the one following you goes back.)"
 	var pick := await _dialogs.choose(text, opts)
@@ -595,14 +762,6 @@ func _toast(text: String) -> void:
 
 
 # ================================================================ ต่อสู้
-func _on_met(f: Dictionary) -> void:
-	if _busy:
-		return
-	_begin()
-	await _battle(f)
-	await _end()
-
-
 func _battle(f: Dictionary) -> void:
 	var foe: String = f.id
 	var drift := _p.karma_per_battle() # กติกาเดียวกับการต่อสู้บนกระดาน (tile_events.gd)
@@ -622,7 +781,7 @@ func _battle(f: Dictionary) -> void:
 		return
 	await _fade(0.0)
 	if final.result != "win":
-		f.calm = PlanetData.CALM
+		f.calm = 2
 		await _dialogs.message("You got away from the %s." % foe)
 		return
 	var m: Dictionary = GameData.MONSTERS[foe]
@@ -675,8 +834,7 @@ func _lost() -> void:
 	for a: String in PlanetData.areas(planet):
 		if PlanetData.case_data(_case(a)).kind == "escort":
 			_set_case(a)
-	for g in ground.foes:
-		g.calm = PlanetData.CALM
+	trip.node = track.spots.ship
 	ground.hero.position = Vector3(map.start.x, 0.03, map.start.y)
 	ground._follow(1.0)
 	_state.notify()

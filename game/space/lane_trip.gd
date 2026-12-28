@@ -30,6 +30,10 @@ func _init() -> void:
 
 func setup(visit: SpaceVisit) -> void:
 	_visit = visit
+	_build_dice()
+
+
+func _build_dice() -> void:
 	var corner := Control.new()
 	corner.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
 	corner.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -262,15 +266,19 @@ func _land() -> void:
 	settle()
 
 
-## ไอคอนของเหตุการณ์เด้งขึ้นเหนือยาน
 func _reveal(kind: String) -> void:
 	var d: Dictionary = LaneEvents.KINDS[kind]
-	var box := UiKit.chip(d.icon, d.name, 34, UiKit.GOLD)
+	await _pop(d.icon, d.name, _visit.at(_visit.map.hero.position))
+
+
+## ไอคอนของเหตุการณ์เด้งขึ้นเหนือยาน (หรือตัวผู้เล่น)
+func _pop(icon: String, text: String, over: Vector2) -> void:
+	var box := UiKit.chip(icon, text, 34, UiKit.GOLD)
 	box.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(box)
 	box.reset_size()
 	box.pivot_offset = box.size * 0.5
-	box.position = (_visit.at(_visit.map.hero.position) - Vector2(box.size.x * 0.5, 96)).round()
+	box.position = (over - Vector2(box.size.x * 0.5, 96)).round()
 	box.scale = Vector2.ONE * 0.2
 	var tw := box.create_tween()
 	tw.tween_property(box, "scale", Vector2.ONE, 0.3).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)

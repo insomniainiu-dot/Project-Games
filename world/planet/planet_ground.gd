@@ -4,19 +4,19 @@ extends PlanetKit
 ## ผังมาจาก game/space/planet_map.gd · หน้าควบคุม เคส และรางวัลอยู่ที่ game/space/planet_visit.gd
 ##   var g := PlanetGround.new();  viewport.add_child(g);  g.build(map, "Psion", 1)
 
-signal met(foe: Dictionary) # ศัตรูเดินมาถึงตัวผู้เล่น
-
 const PITCH := 40.0
 const FOV := 22.0
 const AWAY := 29.0 # กล้องห่างจากผู้เล่น
 const CLIFF := 4.2 # ความสูงหน้าผาฝั่งไกล
 const DROP_SEA := -5.5 # เมฆอยู่ต่ำจากเกาะเท่านี้
-const TOUCH := 0.8
+const WALK := 7.0 # เมตรต่อวินาทีตอนเดินตามแต้มเต๋า
+const FOE_OFF := Vector2(-1.0, -0.75) # ศัตรูยืนหลังช่อง ไม่ทับผู้เล่น
 const SHIP_GROW := 1.35
 
 var map: PlanetMap
 var places := {} # จุดใช้งาน (ดู WalkRoom.stations) เติม/ลบโดย PlanetVisit
-var foes: Array[Dictionary] = [] # {"id", "area", "home", "at", "node", "calm", "case", "still"}
+var foes: Array[Dictionary] = [] # {"id", "area", "cell" (ช่องของ PlanetTrack), "at", "node", "calm" (กี่ตาที่ไม่ไล่), "case"}
+var track_view: TrackView
 var follower: ClassWalker3D # คนที่เดินตามผู้เล่น
 var _trail: Array[Vector2] = []
 var _air: GPUParticles3D
@@ -24,9 +24,8 @@ var _heights := PackedFloat32Array()
 var _tone := Color.WHITE
 
 
-func build(layout: PlanetMap, job: String, ship_look := 1) -> void:
+func build(layout: PlanetMap, job: String, ship_look := 1, track: PlanetTrack = null) -> void:
 	map = layout
-	pace = 1.25
 	setup_planet(map.id)
 	_build_light()
 	_build_camera()
@@ -40,6 +39,10 @@ func build(layout: PlanetMap, job: String, ship_look := 1) -> void:
 	_scatter(list)
 	_build_pools()
 	_build_ship(ship_look)
+	if track != null:
+		track_view = TrackView.new()
+		add_child(track_view)
+		track_view.build(track)
 	hero = person(job, map.start)
 	_air = _weather()
 	_build_post_fx(0.5)
@@ -51,37 +54,26 @@ func stations() -> Dictionary:
 	return places
 
 
-func _solid(p: Vector2) -> bool:
-	return map.solid(p)
-
-
 func at() -> Vector2:
 	return Vector2(hero.position.x, hero.position.z)
 
 
-## เดินไปจุดนั้นเอง อ้อมสิ่งกีดขวาง
-func walk_to(id: String) -> void:
-	go(places[id].stand, id)
-
-
-func go(to: Vector2, id := "") -> void:
-	goal = id if id != "" else "-"
-	_stuck = 0.0
-	_path = map.path(at(), to)
-	if _path.is_empty():
-		stop()
-
-
-func _step_path(delta: float) -> bool:
-	if goal != "-":
-		if not places.has(goal): # จุดหมายหายไประหว่างทาง
-			stop()
-			return false
-		return super(delta)
-	places["-"] = {"at": _path[-1], "stand": _path[-1], "reach": 0.0, "pos": Vector3.ZERO} # เดินไปจุดเปล่า ๆ จากแผนที่ย่อ
-	super(delta)
-	places.erase("-")
-	return false
+## เดินตามเส้นจนสุด
+func travel(line: PackedVector2Array) -> void:
+	var i := 1
+	while i < line.size():
+		await get_tree().process_frame
+		var left := WALK * get_process_delta_time()
+		while left > 0.0 and i < line.size():
+			var me := at()
+			var to := (line[i] - me).limit_length(left)
+			if to.length() > 0.001:
+				hero.face(to)
+			hero.position += Vector3(to.x, 0, to.y)
+			left -= maxf(to.length(), 0.001)
+			if at().distance_to(line[i]) < 0.01:
+				i += 1
+		hero.move("run", true)
 
 
 # ================================================================ พื้น
@@ -187,14 +179,15 @@ func person(job: String, p: Vector2) -> ClassWalker3D:
 	return w
 
 
-func add_foe(id: String, area: String, home: Vector2, case_goal := -1, still := false) -> Dictionary:
+## at = ที่ยืน (ปกติหลังช่อง cell)
+func add_foe(id: String, area: String, cell: int, at_: Vector2, case_goal := -1) -> Dictionary:
 	var d: Dictionary = GameData.MONSTERS[id]
 	var node := MonsterSprite3D.make(d, mood.sun)
 	node.scale = Vector3.ONE * float(d.scale)
 	add_child(node)
 	_foot_shadow(node)
-	var f := {"id": id, "area": area, "home": home, "at": home, "to": home, "node": node, "calm": 1.5, "case": case_goal, "still": still, "wait": _rng.randf() * 3.0}
-	node.position = Vector3(home.x, 0.03, home.y)
+	var f := {"id": id, "area": area, "cell": cell, "at": at_, "node": node, "calm": 0, "case": case_goal}
+	node.position = Vector3(at_.x, 0.03, at_.y)
 	foes.append(f)
 	return f
 
@@ -204,42 +197,18 @@ func remove_foe(f: Dictionary) -> void:
 	(f.node as Node3D).queue_free()
 
 
-## ศัตรูเดินวนใกล้บ้าน เห็นผู้เล่นแล้ววิ่งเข้าหา (still = เฝ้าอยู่กับที่จนกว่าจะเข้าใกล้)
-func live(delta: float, awake: bool) -> void:
+## ศัตรูเดินไปช่องอื่น
+func move_foe(f: Dictionary, cell: int, line: PackedVector2Array) -> void:
+	f.cell = cell
+	f.at = line[-1] + FOE_OFF
+	var tw := create_tween()
+	for p in line:
+		tw.tween_property(f.node, "position", Vector3(p.x + FOE_OFF.x, 0.03, p.y + FOE_OFF.y), 0.5 / line.size())
+
+
+func live(delta: float) -> void:
 	if follower != null:
 		_lead(delta)
-	if not awake:
-		return
-	var me := at()
-	for f in foes:
-		f.calm = maxf(0.0, f.calm - delta)
-		var far: float = me.distance_to(f.at)
-		if far > 34.0:
-			continue
-		var chase: bool = f.calm <= 0.0 and far < PlanetData.SIGHT and me.distance_to(f.home) < PlanetData.SIGHT * 2.2 and map._clear(f.at, me)
-		var speed := PlanetData.FOE_SPEED * (1.0 if chase else 0.4)
-		if chase:
-			f.to = me
-		elif f.still:
-			f.to = f.home
-		elif f.at.distance_to(f.to) < 0.2:
-			f.wait -= delta
-			if f.wait > 0.0:
-				continue
-			f.wait = _rng.randf_range(0.8, 3.0)
-			f.to = f.home + Vector2.from_angle(_rng.randf() * TAU) * _rng.randf_range(0.8, 3.2)
-		var by: Vector2 = (f.to - f.at).limit_length(speed * delta)
-		var moved := false
-		for d: Vector2 in [Vector2(by.x, 0), Vector2(0, by.y)]:
-			if d != Vector2.ZERO and not map.solid(f.at + d):
-				f.at += d
-				moved = true
-		if not moved:
-			f.to = f.at
-		f.node.position = Vector3(f.at.x, 0.03, f.at.y)
-		if far < TOUCH and f.calm <= 0.0:
-			met.emit(f)
-			return
 
 
 ## คนที่พามาด้วยเดินตามรอยเท้าผู้เล่น
@@ -256,7 +225,7 @@ func _lead(delta: float) -> void:
 		return
 	if far > 12.0: # ตามไม่ทัน (โหลดเซฟ/เดินอ้อม): ไปโผล่ข้างหลัง
 		p = _trail[0]
-	var by := (_trail[0] - p).limit_length((RUN * pace if far > 2.2 else SPEED * pace) * delta)
+	var by := (_trail[0] - p).limit_length((WALK if far > 2.2 else SPEED) * delta)
 	if by.length() > 0.001:
 		follower.face(by)
 	follower.move("run" if far > 2.2 else "walk", true)

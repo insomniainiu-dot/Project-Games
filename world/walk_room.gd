@@ -12,7 +12,6 @@ const LANE := -0.3 # แนวทางเดินโล่งกลางห�
 var camera: Camera3D
 var hero: ClassWalker3D
 var goal := "" # กำลังเดินไปจุดนี้เอง
-var pace := 1.0 # ตัวคูณความเร็ว (แผนที่ใหญ่เดินเร็วกว่าห้อง)
 var _path: Array[Vector2] = []
 var _stuck := 0.0
 
@@ -53,7 +52,7 @@ func step(v: Vector2, running: bool, delta: float) -> bool:
 	elif goal != "":
 		return _step_path(delta)
 	if v != Vector2.ZERO:
-		_push(v * (RUN if running else SPEED) * pace * delta)
+		_push(v * (RUN if running else SPEED) * delta)
 		hero.face(v)
 	hero.move("run" if running else "walk", v != Vector2.ZERO)
 	return false
@@ -61,7 +60,7 @@ func step(v: Vector2, running: bool, delta: float) -> bool:
 
 func _step_path(delta: float) -> bool:
 	var me := Vector2(hero.position.x, hero.position.z)
-	var left := RUN * pace * delta
+	var left := RUN * delta
 	var to := _path[0]
 	var before := me
 	_push((to - me).limit_length(left))

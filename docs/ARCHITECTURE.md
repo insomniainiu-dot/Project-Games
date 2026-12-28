@@ -45,7 +45,7 @@ game/
   progression/             อาชีพ, job level, เปลี่ยนอาชีพ (prog)
   ai/                      CPU บนกระดาน (ai)
   space/                   แผนที่อวกาศ: ข้อมูล+ตัวเลขสมดุล (space_data), ยานของผู้เล่น (ship_state, เซฟใน GameState.ship), หน้าควบคุม (space_visit), อู่ (shipyard_window), สำรวจซากยาน (wreck_visit), โหมดทอยเต๋า: ผังช่อง (space_lanes) + ทอย/เดิน (lane_trip) + เหตุการณ์ (lane_events)
-                           ดาวที่ลงเดินได้: planet_data (พื้นที่ เคส ตัวเลข), planet_map (ผัง+หาทาง pure), planet_cases (กติกาเคส pure), planet_visit (หน้าเล่น)
+                           ดาวที่ลงเดินได้: planet_data (พื้นที่ เคส ตัวเลข), planet_map (ผัง+หาทาง pure), planet_track (ช่องเดิน pure), planet_trip (ทอยเต๋า), planet_events (เหตุการณ์ของช่อง), planet_cases (กติกาเคส pure), planet_visit (หน้าเล่น)
   room_visit.gd            หน้าควบคุมของห้องที่เดินเองได้ ใช้ร่วมกันโดย mothership_visit และ space/wreck_visit (events)
   *.gd                     ไฟล์เดิม (เจ้าของตาม WORKFLOW ข้อ 2)
 board/                     ผังกระดาน + การเดิน (board)

@@ -61,25 +61,27 @@ func _visit(out: String, id: String) -> void:
 	v.run(state, d, id)
 	await create_timer(2.0).timeout
 	await _shot(out, id + "_visit_ship")
-	v.set_process(false)
-	for a: String in areas.slice(1, 4):
-		var at: Vector2 = v.map.spots[a].giver
-		for t: Dictionary in v._targets():
-			if v.map.area_at(t.at) == a:
-				at = t.at
-		at += Vector2(-2.4, 2.0)
-		v.ground.hero.position = Vector3(at.x, 0.03, at.y)
-		v.ground._follow(1.0)
-		v._place_marks(v.ground.nearest())
-		v._mini.queue_redraw()
-		v._arrows.queue_redraw()
+	for a: String in areas.slice(1, 4): # กลางตาที่ทางแยก: ป้ายเลือกทางและวงช่องที่หยุดได้
+		v.trip.node = v.track.spots["giver." + a]
+		var p: Vector2 = v.track.cells[v.trip.node].pos
+		v.ground.hero.position = Vector3(p.x, 0.03, p.y)
+		v._begin()
+		v.trip.turn(4)
 		await _shot(out, "%s_visit_%s" % [id, a])
-	v.set_process(true)
+		v.trip._picked.emit(v.trip._options.keys()[0])
+		for i in 600:
+			if v.trip.asking:
+				v.trip._picked.emit(v.trip._options.keys()[0])
+			if not v._busy or d.is_open() or v._fighting:
+				break
+			await process_frame
+		if v._fighting or d.is_open():
+			break
 	v._use("giver." + areas[4])
 	await _shot(out, id + "_visit_talk")
 	d.visible = false # สู้จริง: เปิดหน้าต่อสู้จากศัตรูตัวแรก
-	v._busy = false
-	v._on_met(v.ground.foes[0])
+	if not v._fighting:
+		v._battle(v.ground.foes[0])
 	await create_timer(1.5).timeout
 	await _shot(out, id + "_visit_fight")
 

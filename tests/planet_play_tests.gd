@@ -4,6 +4,9 @@ extends SceneTree
 
 var _pass := 0
 var _fail := 0
+var _rng := RandomNumberGenerator.new()
+var _turns := 0
+var _asked := 0
 
 
 class AutoDialogs extends Dialogs:
@@ -49,6 +52,7 @@ func _run() -> void:
 	for id: String in PlanetData.PLANETS:
 		await _planet(id)
 	await _from_space()
+	print("%d turns, %d choices" % [_turns, _asked])
 	print("\n%d passed, %d failed" % [_pass, _fail])
 	quit(1 if _fail > 0 else 0)
 
@@ -97,6 +101,16 @@ func _from_space() -> void:
 	await process_frame
 
 
+func _press(key: Key) -> void:
+	for down in [true, false]:
+		var e := InputEventKey.new()
+		e.keycode = key
+		e.physical_keycode = key
+		e.pressed = down
+		root.push_input(e)
+	await process_frame
+
+
 func _ready_again(v: PlanetVisit) -> void:
 	for i in 600:
 		if not v._busy:
@@ -105,15 +119,52 @@ func _ready_again(v: PlanetVisit) -> void:
 	check(false, "the visit never gave control back")
 
 
+## ทอยไปเรื่อย ๆ จนถึงช่องนี้ เลือกทางที่ใกล้สุด แวะเมื่อถึง (เหมือนผู้เล่น)
+func _ride(v: PlanetVisit, cell: int, done: Callable) -> void:
+	for turn in 90:
+		if done.call():
+			return
+		if v.trip.node == cell and not v._busy and v.here() != "": # เริ่มตาบนช่องเป้าหมายอยู่แล้ว: กด E
+			v._use(v.here())
+			await _ready_again(v)
+			if done.call():
+				return
+		var steps := _rng.randi_range(1, 6)
+		var from := v.trip.node
+		v._begin()
+		v.trip.turn(steps)
+		for i in 4000:
+			if v.trip.asking:
+				var best := -9
+				for o: int in v.trip._options:
+					if o == LaneTrip.STOP:
+						if v.trip.node == cell:
+							best = o
+							break
+					elif best == -9 or v.track.steps_from(cell)[o] < v.track.steps_from(cell)[best]:
+						best = o
+				_asked += 1
+				v.trip._picked.emit(best)
+			if not v._busy:
+				break
+			await process_frame
+		check(not v._busy, "the turn ends")
+		_turns += 1
+	check(false, "never got to %s" % v.track.cells[cell].spot)
+
+
 func _go(v: PlanetVisit, id: String) -> void:
 	check(v.ground.places.has(id), "there is a spot " + id)
-	if not v.ground.places.has(id):
-		return
-	var at: Vector2 = v.ground.places[id].stand
-	v.ground.hero.position = Vector3(at.x, 0.03, at.y)
-	check(v._room.nearest() == id, "standing at %s picks it (got %s)" % [id, v._room.nearest()])
-	v._use(id)
-	await _ready_again(v)
+	if v.ground.places.has(id):
+		var st := _mark(v, id)
+		await _ride(v, v.cell_of(id), func() -> bool: return _mark(v, id) != st)
+
+
+## สถานะของจุดนี้เอง (ของชิ้นอื่นที่เก็บได้ระหว่างทางไม่นับ)
+func _mark(v: PlanetVisit, id: String) -> String:
+	if id.begins_with("giver."):
+		return PlanetCases.status(v._ship, v.planet + "." + id.get_slice(".", 1), 1)
+	return str(v.ground.places.has(id))
 
 
 func _planet(id: String) -> void:
@@ -132,42 +183,55 @@ func _planet(id: String) -> void:
 	await process_frame
 	await _ready_again(v)
 	var g := v.ground
-	for f: Dictionary in g.foes: # ศัตรูที่เดินอยู่ไม่เข้ามากวนระหว่าง test
-		f.calm = 1e9
 	var gold := state.player.gold
-	# เดินเองจากยานไปหาคนให้เคสของพื้นที่แรก
 	var home: String = PlanetData.PLANETS[id].home
-	v._clicked("giver." + home)
-	for i in 900:
-		if d.said.size() > 0:
+	# ปุ่มจริง: Space ทอย แล้วกด WASD เลือกทาง
+	var was := v.trip.node
+	await _press(KEY_SPACE)
+	check(v._busy and v.trip._dice[0].is_rolling, "Space rolls the die")
+	var keys: Array = [KEY_W, KEY_D, KEY_S, KEY_A]
+	for i in 3000:
+		if not v._busy:
 			break
+		if v.trip.asking:
+			await _press(keys[i % 4])
 		await process_frame
-	await _ready_again(v)
-	check(PlanetCases.status(state.ship, id + "." + home, 1) == "active", "walking to the giver starts the case")
+	check(not v._busy and (v.trip.node != was or v.trip._dice[0].value % 2 == 0), "the roll moves you (%d)" % v.trip._dice[0].value)
+	check(g.at().distance_to(v.track.cells[v.trip.node].pos) < 0.1, "you stand on your tile")
+	if PlanetCases.status(state.ship, id + "." + home, 1) == "new": # การทอยครั้งแรกอาจพาไปถึงแล้ว
+		await _go(v, "giver." + home)
+	check(PlanetCases.status(state.ship, id + "." + home, 1) == "active", "stopping at the giver starts the case")
 	for a: String in PlanetData.areas(id):
 		await _case(v, state, id, a, home)
 	check(PlanetCases.cleared(state.ship, id) == 5, "every case can be finished")
 	check(state.player.gold > gold and state.player.level > 1, "cases pay")
 	check(d.said.any(func(t: String) -> bool: return t.contains("EVERY CASE CLOSED")), "finishing the planet pays the bonus")
-	await _go(v, "cache.%s.0" % home)
+	if g.places.has("cache.%s.0" % home): # อาจเปิดไปแล้วตอนเดินผ่าน
+		await _go(v, "cache.%s.0" % home)
 	check(not g.places.has("cache.%s.0" % home) and not state.ship.can_do("%s.%s.c0" % [id, home], 1), "a cache opens once a day")
 	# แพ้
 	v.result = "lose"
 	var before := state.player.gold
-	var foe: Dictionary = g.foes[0]
-	v._on_met(foe)
+	var foe: Dictionary = g.add_foe(PlanetData.PLANETS[id].foes[0], home, v.track.spots["den." + home] if v.track.spots.has("den." + home) else v.track.spots["c.%s.1" % home], Vector2.ZERO)
+	v._begin()
+	await v._battle(foe)
+	await v._end()
 	await _ready_again(v)
 	check(state.player.gold < before and state.player.hp > 0 and g.at().distance_to(v.map.start) < 0.1, "losing sends you back to the ship")
 	check(not state.player.hp <= 0 and g.foes.has(foe), "the winner stays")
 	# หนี
 	v.result = "run"
-	v._on_met(foe)
+	v._begin()
+	await v._battle(foe)
+	await v._end()
 	await _ready_again(v)
-	check(foe.calm > 0.0 and foe.calm <= PlanetData.CALM, "a foe you ran from lets you go")
+	check(foe.calm > 0, "a foe you ran from lets you go")
 	# พัก แล้วขึ้นบิน
+	v.trip.node = v.track.spots.ship
 	state.player.hp = 1
 	d.answers = [1]
-	await _go(v, "ship")
+	v._use("ship")
+	await _ready_again(v)
 	check(state.player.hp > 1, "you can rest at the ship")
 	v._use("ship")
 	for i in 300:
@@ -182,17 +246,20 @@ func _planet(id: String) -> void:
 func _case(v: FastVisit, state: GameState, planet: String, a: String, home: String) -> void:
 	var id := planet + "." + a
 	var c := PlanetData.case_data(id)
-	if a != home:
+	if a != home and PlanetCases.status(state.ship, id, 1) == "new":
 		await _go(v, "giver." + a)
 	check(PlanetCases.status(state.ship, id, 1) == "active", id + " starts")
 	check(v._targets().size() >= 1, id + " shows where to go")
 	match c.kind:
 		"collect":
 			for i in int(c.n):
-				await _go(v, "obj.%s.%d" % [a, i])
+				if v.ground.places.has("obj.%s.%d" % [a, i]): # อาจเก็บไปแล้วระหว่างทาง
+					await _go(v, "obj.%s.%d" % [a, i])
 		"repair":
 			var order := PlanetCases.order(state.ship, id)
-			await _go(v, "obj.%s.%d" % [a, order[1]]) # ผิดลำดับก่อน
+			v.trip.node = v.cell_of("obj.%s.%d" % [a, order[1]]) # ผิดลำดับก่อน
+			v._use(v.here())
+			await _ready_again(v)
 			check(PlanetCases.got(state.ship, id).is_empty(), id + ": a wrong start resets")
 			for i: int in order:
 				await _go(v, "obj.%s.%d" % [a, i])
@@ -200,11 +267,10 @@ func _case(v: FastVisit, state: GameState, planet: String, a: String, home: Stri
 			for f: Dictionary in v.ground.foes.duplicate():
 				if f.area == a and int(f.case) >= 0:
 					check(f.id == c.foe, id + " uses its own foe")
-					v._on_met(f)
-					await _ready_again(v)
+					await _ride(v, f.cell, func() -> bool: return not v.ground.foes.has(f))
 		"escort":
-			await _go(v, "who." + a) # ตัวที่เฝ้าเข้ามาก่อน
-			check(v.fights[-1].begins_with(c.guard), id + " has a guard")
+			await _ride(v, v.cell_of("who." + a), func() -> bool: return v.ground.foes.all(func(f: Dictionary) -> bool: return f.area != a or int(f.case) < 0)) # ตัวที่เฝ้าขวางก่อน
+			check(v.fights.any(func(s: String) -> bool: return s.begins_with(c.guard)), id + " has a guard")
 			await _go(v, "who." + a)
 			check(v.ground.follower != null, id + ": they follow you")
 	check(PlanetCases.status(state.ship, id, 1) == "ready", id + " is ready to hand in")

@@ -82,6 +82,25 @@ func _map(id: String) -> void:
 			for other in seen:
 				check(other.distance_to(at) > 1.8, "%s.%s %s is not on top of something else" % [id, a, s])
 			seen.append(at)
+	var track := PlanetTrack.new()
+	track.build(m)
+	var twin := PlanetTrack.new()
+	twin.build(again)
+	check(twin.cells == track.cells, "%s: the track is the same every visit" % id)
+	check(track.steps_from(0).size() == track.cells.size(), "%s: every tile can be reached" % id)
+	print("  %d tiles, farthest %d" % [track.cells.size(), track.steps_from(0).values().max()])
+	check(track.cells.size() > 90, "%s: a long track" % id)
+	check(track.spots.size() == 1 + m.spots.values().reduce(func(n: int, s: Dictionary) -> int: return n + s.size(), 0), "%s: every spot has a tile" % id)
+	for i in track.cells.size():
+		var c: Dictionary = track.cells[i]
+		if m.solid(c.pos) or c.links.is_empty():
+			check(false, "%s: tile %d (%s) is open and leads on" % [id, i, c.spot])
+		for n: int in c.links:
+			var line := track.path(i, n)
+			var clear := line[0].distance_to(c.pos) < 0.1 and line[-1].distance_to(track.cells[n].pos) < 0.1
+			for k in range(1, line.size()):
+				clear = clear and m._clear(line[k - 1], line[k])
+			check(clear and SpaceLanes.length(line) < PlanetData.GAP * 3.0, "%s: tiles %d and %d join cleanly (%.1f m)" % [id, i, n, SpaceLanes.length(line)])
 	var open := 0
 	for v in m.field:
 		open += 1 if v < -0.35 else 0
