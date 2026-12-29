@@ -80,7 +80,7 @@ public static partial class Still
                 if (exact != null && exact[x, y] != 0) { ne++; if (mid == 0 || (i == 3 && j == 3)) mid = exact[x, y]; } n++; bool bk = filled && back[x, y] != 0; int c = bk ? back[x, y] : src[x, y], k = bk ? 4 : Kind(c, y, sword); by[k][ct[k]++] = Lum(c);
             }
             if (n * 2 < N * N) continue; if (ne * 2 >= N * N) { r[X, Y] = mid; continue; } int best = 0; for (int i = 1; i < 6; i++) if (ct[i] > ct[best]) best = i; if (ct[1] * (sword ? 3 : 2.2) > n) best = 1; else if (ct[0] * 100 > n * 45) best = 0;
-            Array.Sort(by[best], 0, ct[best]); double m = by[best][ct[best] / 2] * (shade > 0 ? .72 : 1);
+            Array.Sort(by[best], 0, ct[best]); double m = by[best][ct[best] / 2] * (shade > 1 ? .86 : shade > 0 ? .72 : 1);
             r[X, Y] = best == 0 ? LINE : best == 1 ? Tone(GLOW, GCUT, m) : best == 2 ? Tone(SKIN, KCUT, m) : best == 3 ? Tone(HAIR, HCUT, m) : best == 4 ? Tone(SUIT, SCUT, m) : Tone(ARM, ACUT, m);
         }
         return r;
@@ -212,21 +212,30 @@ public static partial class Still
         else { double q = (u - T) / (1 - T); z = -st + 2 * st * (q * q * (3 - 2 * q)); y = 1.2 * (1 - q) + up * Math.Sin(Math.PI * Math.Pow(q, up < 3 ? .75 : 1)); r = .42 + .12 * Math.Sin(Math.PI * q) - .66 * q; if (up < 3) r = Math.Max(0, r); }
     }
     static Pz WalkP(int i)
-    {   // same foot timing as Onyx, so both cover the ground at the same speed
-        double u = i / 12.0, P = 2 * Math.PI; var p = new Pz(); Step(u, 7.5, 2.4, .58, out p.zR, out p.yR, out p.rR); Step(u + .5, 7.5, 2.4, .58, out p.zL, out p.yL, out p.rL);
-        Func<double, double> bob = q => .62 + .62 * Math.Cos(2 * P * (q - .05)); p.hip = Math.Round(bob(u)); p.head = p.hip - Math.Round(bob(u - .07));
-        double a = Math.Cos(P * (u - .06)), b = Math.Cos(P * (u - .16)); p.aR = -.42 * a; p.bR = .24 - .20 * b; p.aL = .42 * a; p.bL = .24 + .20 * b;
-        p.sway = 1.2 * Math.Sin(P * (u + .02)); p.hsway = 1.2 * Math.Sin(P * (u - .05)); p.hairX = -.9 * Math.Sin(P * (u - .14)); p.hairY = -.8 * Math.Cos(2 * P * (u - .2)); p.fy = bob(u - .14); p.fx = 1.4 * Math.Sin(P * (u - .12)); p.spin = u; return p;
+    {   // contact, down, recovery, passing, high, approach; planted feet keep the speed Onyx has
+        int k = (i % 12 + 12) % 12, h = k % 6; double u = k / 12.0, P = 2 * Math.PI; var p = new Pz(); Step(u, 7.5, 1.55, .58, out p.zR, out p.yR, out p.rR); Step(u + .5, 7.5, 1.55, .58, out p.zL, out p.yL, out p.rL); p.rR *= .72; p.rL *= .72;
+        double[] hips = { 1, 1, 1, 0, 0, 0 }, headY = { 1, 2, 2, 1, 0, 0 }, shoulders = { 0, 0, 0, 0, 1, 1 }; p.hip = hips[h]; p.chest = p.armUp = shoulders[h]; p.head = p.hip - headY[h];
+        p.sway = -1.25 * Math.Sin(P * (u - .015)); p.hsway = -1.05 * Math.Sin(P * (u - .09)); // over the foot that carries her, the head a little later
+        p.hairX = 1.15 * Math.Sin(P * (u - .16)); p.hairY = -.95 * Math.Cos(2 * P * (u - .21)); p.fx = 0; p.fy = -1.1 * Math.Cos(P * (u - .18)); p.spin = u; return p;
     }
-    static Pz Get(string n, int i, int d) { var p = n == "idle" ? IdleP(i) : WalkP(i); if (n == "walk" && d % 4 != 0) { double f = d % 4 == 2 ? 1.6 : .8; p.zR += f; p.zL += f; } if (n == "walk" && (d == 2 || d == 6)) p.hairX = -.8 + .6 * Math.Sin(4 * Math.PI * (i / 12.0 - .16)); return p; }
+    // shoulder and elbow swing: middle and size of each, the elbow follows the shoulder
+    static void Swing(Pz p, double u, double mid, double size, double bend, double give)
+    { double P = 2 * Math.PI, a = Math.Cos(P * (u - .03)), b = Math.Cos(P * (u - .12)); p.aR = mid - size * a; p.aL = mid + size * a; p.bR = bend - give * b; p.bL = bend + give * b; }
+    static Pz Get(string n, int i, int d)
+    {
+        if (n == "idle") return IdleP(i); var p = WalkP(i); int vi = d > 4 ? 8 - d : d; double u = i / 12.0, f = vi == 2 ? 1.6 : vi % 2 == 1 ? .8 : 0; p.zR += f; p.zL += f;
+        if (vi == 0) Swing(p, u, -.04, .52, .24, .13); else if (vi == 1) Swing(p, u, .06, .46, .24, .11); else if (vi == 2) Swing(p, u, .17, .42, .22, .12); else if (vi == 3) Swing(p, u, .02, .50, .23, .12); else Swing(p, u, -.12, .52, .24, .13);
+        if (vi == 2) p.hairX = -1 + .65 * Math.Sin(4 * Math.PI * (u - .16)); if (vi > 2) { p.sway = -p.sway; p.hsway = -p.hsway; p.hairX = -p.hairX; } return p; // from behind, her right side is on the right
+    }
 
+    static int[,] Walk(int i, int d) { return d == 2 || d == 6 ? SideWalk(i, d) : TurnWalk(i, d); }
     public static string Animate(string png, string patch, string dir)
     {
         GAPS = GAPS.Concat(new[] { new Point(1552, 263), new Point(1690, 262), new Point(1193, 270) }).ToArray(); var runs = Load(png); if (runs.Count != 6) return "figures " + runs.Count; back = new int[SW, SH]; Rig(runs, patch); Directory.CreateDirectory(Path.Combine(dir, "gif"));
         var log = new List<string>(); var gif = typeof(Cutout).GetMethod("SaveGif", BindingFlags.NonPublic | BindingFlags.Static); string[] dn = { "S", "SE", "E", "NE", "N", "NW", "W", "SW" }; var sheet = new int[W * 20, H * 8]; int at = 0;
         foreach (var n in new[] { "idle", "walk" })
         {
-            int ct = n == "idle" ? 8 : 12, ms = n == "idle" ? 140 : 70; var all = new int[8 * ct][,]; Parallel.For(0, all.Length, k => all[k] = Frame(Get(n, k % ct, k / ct), k / ct));
+            int ct = n == "idle" ? 8 : 12, ms = n == "idle" ? 140 : 70; var all = new int[8 * ct][,]; Parallel.For(0, all.Length, k => all[k] = n == "walk" ? Walk(k % ct, k / ct) : Frame(Get(n, k % ct, k / ct), k / ct));
             for (int k = 0; k < all.Length; k++)
             {
                 int x0 = W, x1 = 0, y0 = H, y1 = 0; for (int x = 0; x < W; x++) for (int y = 0; y < H; y++) if (all[k][x, y] != 0) { sheet[(at + k % ct) * W + x, k / ct * H + y] = all[k][x, y]; x0 = Math.Min(x0, x); x1 = Math.Max(x1, x); y0 = Math.Min(y0, y); y1 = Math.Max(y1, y); }

@@ -17,7 +17,7 @@ public static class Cutout
     const int W = 192, H = 160; const double K = 8.15, FOOT = 638, GY = 127, CX = 96; // picture px per game px, picture sole row, game sole edge
     static int C(int rgb) { return unchecked((int)0xff000000) | rgb; }
     static int LINE = C(0x171516), CYAN = C(0x63d2d8), CYAN2 = C(0x37848c), HOT = C(0xb9f4f1), GL = C(0xe6fbfa), SKIN = C(0xecc0a3), SKIN2 = C(0xc98f76), MOUTH = C(0x94685a);
-    static int[] TONE; static double[] CUT; static double[] GLOWHUE; static string FX = "gun";
+    static int[] TONE; static double[] CUT; static double[] GLOWHUE; static string FX = "gun"; static int TRACK = 0; // walk only: each foot lands this many game pixels closer to the midline
     class Ramp { public double h0, h1, chroma; public int[] tone; public double[] cut; }
     static List<Ramp> RAMPS = new List<Ramp>();
     class Part { public bool[,] m; public int x0, y0, w, h; }
@@ -56,7 +56,7 @@ public static class Cutout
     // character file: one instruction per line, '#' at the start of a line is a comment
     static void ReadSheet(string file)
     {
-        V = VN.Select(q => new View()).ToArray(); RAMPS.Clear(); GLOWHUE = null; WLIGHT = null; FX = "gun"; int ln = 0;
+        V = VN.Select(q => new View()).ToArray(); RAMPS.Clear(); GLOWHUE = null; WLIGHT = null; FX = "gun"; TRACK = 0; int ln = 0;
         foreach (var raw in File.ReadAllLines(file))
         {
             ln++; var line = raw.Trim(); if (line == "" || line[0] == '#') continue; var w = line.Split(new[] { ' ', '\t' }, StringSplitOptions.RemoveEmptyEntries);
@@ -72,6 +72,7 @@ public static class Cutout
                     case "cuts": CUT = Nums(w[1]); break;
                     case "ramp": { var h = Nums(kv("hue")); RAMPS.Add(new Ramp { h0 = h[0], h1 = h[1], chroma = double.Parse(kv("chroma"), CultureInfo.InvariantCulture), tone = kv("tones").Split(',').Select(Hex).ToArray(), cut = kv("cuts") == null ? null : Nums(kv("cuts")) }); break; }
                     case "fx": FX = w[1]; break;
+                    case "track": TRACK = int.Parse(w[1], CultureInfo.InvariantCulture); if (TRACK < 0 || TRACK > 3) throw new Exception("track is 0 to 3"); break;
                     case "weapon": WBOX = Nums(kv("box")); WGRIP = Nums(kv("grip")); WTIP = Nums(kv("tip")); if (kv("light") != null) WLIGHT = Nums(kv("light")); break;
                     case "view": { var v = vw(1); var x = Nums(kv("x")); v.x0 = x[0]; v.x1 = x[1]; v.cx = Nums(kv("cx"))[0]; v.neck = Nums(kv("neck"))[0]; v.split = kv("split") == null ? 1e6 : Nums(kv("split"))[0]; v.rx = Nums(kv("shR"))[0]; v.lx = Nums(kv("shL"))[0]; v.fR = Nums(kv("footR"))[0]; v.fL = Nums(kv("footL"))[0]; if (kv("hand") != null) { var h = Nums(kv("hand")); v.hx = h[0]; v.hy = h[1]; } break; }
                     case "poly": vw(1).poly[w[2]] = Nums(w[3]); break;
@@ -149,7 +150,7 @@ public static class Cutout
     }
 
     // arms: upper elevation, upper outward, fore elevation, fore outward, gun elevation (0 = down, 90 = forward, 180 = up)
-    class Pose { public double by, hy, zR, yR, rR, zL, yL, rL, c0, c1, wide, sway, hsway, hip, lean, tilt, rot, mR, mL; public double[] R = new double[5], Lf = new double[5]; public int glow; public double[] tip, dirv, handL; }
+    class Pose { public double by, hy, zR, yR, rR, zL, yL, rL, c0, c1, wide, sway, hsway, hip, lean, tilt, rot, mR, mL, track; public double[] R = new double[5], Lf = new double[5]; public int glow; public double[] tip, dirv, handL; }
     static double[] Proj(double el, double ou, bool right, double cs, double sn)
     { double e = el * Math.PI / 180, o = ou * Math.PI / 180, x = Math.Sin(o) * (right ? -1 : 1), y = -Math.Cos(o) * Math.Cos(e), z = Math.Cos(o) * Math.Sin(e); return new[] { x * cs + z * sn, -y + z * cs * .2, z * cs - x * sn }; }
     static void Set(int[,] g, double x, double y, int c) { int X = (int)Math.Floor(x), Y = (int)Math.Floor(y); if (X > 0 && Y > 0 && X < W - 1 && Y < H - 1) g[X, Y] = c; }
@@ -167,7 +168,8 @@ public static class Cutout
         {
             double z = right ? p.zR : p.zL, up = right ? p.yR : p.yL, ro = (right ? p.rR : p.rL) * sn; bool far = side && right == mir, useR = right != mir || side; var part = useR ? v.sR : v.sL; double fx = useR ? v.fR : v.fL;
             double bx = CX + (fx - v.cx) / K * m + (far ? 2 * m : 0), ax = bx + z * sn, dy = Math.Min(0, z * cs * .26) - up; if (!side) { ax = bx + Math.Round(z * sn); dy = Math.Round(dy); }
-            double ay = GY - (FOOT - 598) / K, hx = bx - (far ? 2 * m : 0) + hx0, hyy = GY - 21 + by, kx = ax - Math.Sin(ro) * -5.5, ky = ay + dy - 5.5 * Math.Cos(ro); var t = new int[W, H]; int sh = far ? 2 : 0;
+            bool farD = false; if (!side && p.track > 0) { double dir = Math.Sign((useR ? v.fL : v.fR) - fx); farD = vi == 1 ? dir < 0 : vi == 3 && dir > 0; ax += dir * m * (p.track + (farD ? 1 : 0)); } // on the diagonals the far leg comes in one more and is a tone darker
+            double ay = GY - (FOOT - 598) / K, hx = bx - (far ? 2 * m : 0) + hx0, hyy = GY - 21 + by, kx = ax - Math.Sin(ro) * -5.5, ky = ay + dy - 5.5 * Math.Cos(ro); var t = new int[W, H]; int sh = far ? 2 : farD ? 1 : 0;
             // knee pushes forward when the hip drops
             double len = Math.Sqrt((kx - hx) * (kx - hx) + (ky - hyy) * (ky - hyy)), bow = Math.Sqrt(Math.Max(0, 81 - len * len / 4 * 1.7)) * .8; if (by <= 2.5) bow = 0; double mx = (hx + kx) / 2 + bow * sn, my = (hyy + ky) / 2 - bow * .15;
             var c = G.P((hx + kx) / 2, (hyy + ky) / 2);
@@ -245,7 +247,7 @@ public static class Cutout
     }
     static Pose Walk(int i)
     {
-        double u = i / 12.0, P2 = 2 * Math.PI; var p = new Pose(); Step(u, 7.5, 3.8, .58, out p.zR, out p.yR, out p.rR); Step(u + .5, 7.5, 3.8, .58, out p.zL, out p.yL, out p.rL);
+        double u = i / 12.0, P2 = 2 * Math.PI; var p = new Pose { track = TRACK }; Step(u, 7.5, 3.8, .58, out p.zR, out p.yR, out p.rR); Step(u + .5, 7.5, 3.8, .58, out p.zL, out p.yL, out p.rL);
         Func<double, double> bob = q => Math.Round(1 + Math.Cos(2 * P2 * (q - .05))); p.by = bob(u); p.hy = bob(u - .07);
         double a = Math.Cos(P2 * (u - .06)), b = Math.Cos(P2 * (u - .16)); Hang(p, -.26 * a, .06 - .12 * b, .28 * a, .08 + .14 * b);
         p.c0 = -.7 + .7 * Math.Sin(2 * P2 * (u - .08)); p.c1 = -.5 + 1.1 * Math.Sin(2 * P2 * (u - .16)); p.wide = .07 * Math.Abs(Math.Cos(P2 * u)); p.sway = 1.3 * Math.Sin(P2 * (u + .02)); p.hsway = 1.3 * Math.Sin(P2 * (u - .05)); return p;
