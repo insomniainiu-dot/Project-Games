@@ -32,6 +32,11 @@ const MON := {
 	"Veiled Oracle": {"reach": [40, 40], "orb": [Vector2(10, 48), Vector2(22, 27)]},
 	"Raider Warlord": {"reach": [58, 59]},
 }
+## ปลายปืนของฮีโร่ในท่าที่ไม่ได้อยู่ตรงจุดปกติ (พิกเซลของชีต จากกลางตัวและพื้น): [ตอนเล็ง เฟรม 5, ตอนยิง เฟรม 8] (หน้า, สูง)
+## สูงกว่าปลายปืนในภาพ 5 พิกเซล เพราะเอฟเฟกต์ลอยอยู่หน้าตัว 0.3 ม. และกล้องมองกดลง จึงเห็นต่ำลงเท่านั้นพอดี
+const HERO_GUN := {
+	"Onyx": {"skill": [Vector2(49, 41), Vector2(39, 42)]}, # คุกเข่ายิง
+}
 const HOLD_LAST := ["guard", "win", "death"] # จบแล้วค้างเฟรมสุดท้าย ท่าอื่นกลับไปยืนตั้งท่า
 ## มอนสเตอร์ที่ไม่มีชีตต่อสู้: ลำดับ [เวลา, เอนไปข้างหน้า, ยืดหด]
 const POSES := {
@@ -48,7 +53,7 @@ var ahead := 1.0   # ทิศที่หันหน้าไป: +1 = ขว�
 var height := 1.3  # ความสูงตัว (เมตร) ใช้วางเอฟเฟกต์และตัวเลข
 var weak := false  # HP เหลือน้อย: ยืนหอบแทนท่าตั้งการ์ด
 var anim := "stance"
-var _id := "" # เจ้าของชีตท่าต่อสู้ (คีย์ใน MON)
+var _id := "" # เจ้าของชีตท่าต่อสู้ (คีย์ใน MON) ฮีโร่ = ชื่ออาชีพ (คีย์ใน HERO_GUN)
 var _px := PX  # มอนสเตอร์ตัวใหญ่ (scale > 1) ขยายพิกเซล
 var _anims := {}   # ว่าง = ไม่มีภาพท่าต่อสู้ ใช้การเอนตัวแทน
 var _t := 0.0
@@ -61,6 +66,7 @@ var _pose: Tween
 static func hero(job: String, rim: Color) -> BattleActor:
 	var a := BattleActor.new()
 	a.is_hero = true
+	a._id = job
 	a.ahead = -1.0
 	a._anims = HERO_ANIMS
 	a.height = 1.28
@@ -282,6 +288,10 @@ func muzzle(gather := false) -> Vector3:
 	if not is_hero and MON.get(_id, {}).has("orb") and not _anims.is_empty():
 		var at: Vector2 = MON[_id].orb[0 if gather else 1] * _px
 		return position + Vector3(ahead * at.x, at.y, 0.3)
+	var gun: Dictionary = HERO_GUN.get(_id, {}) if is_hero else {}
+	if gun.has(anim):
+		var tip: Vector2 = gun[anim][0 if gather else 1] * _px
+		return position + Vector3(ahead * tip.x, tip.y, 0.3)
 	return position + Vector3(ahead * (0.62 if is_hero else 0.5), 0.66 if is_hero else height * 0.55, 0.3)
 
 
